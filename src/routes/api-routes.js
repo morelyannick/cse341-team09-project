@@ -1,9 +1,14 @@
 import { Router } from 'express';
-import { getAllBookings } from '../controllers/bookings.js';
+import {
+  getAllBookings,
+  updateBooking,
+  deleteBooking
+} from '../controllers/bookings.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllTrains } from '../controllers/trains.js';
 import swaggerSpecs from '../swagger.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -96,7 +101,10 @@ router.get('/api/trips/:id/schedules', (req, res, next) => {
  *       200:
  *         description: Bookings returned successfully
  */
-router.get('/api/bookings', getAllBookings);
+router.get('/api/bookings', requireAuth, getAllBookings);
+router.put('/api/bookings/:id', requireAuth, updateBooking);
+router.patch('/api/bookings/:id', requireAuth, updateBooking);
+router.delete('/api/bookings/:id', requireAuth, deleteBooking);
 
 /**
  * @openapi
