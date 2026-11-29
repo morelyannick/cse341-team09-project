@@ -1,6 +1,24 @@
 <%- include('../partials/header') %>
 <section class="dashboard-page">
     <h1>User Admin</h1>
+    <form id="user-filters" class="user-filters">
+        <label for="users-search">
+            Search users
+            <input id="users-search" type="search" maxlength="100" placeholder="Display name, username, or email">
+        </label>
+        <label for="users-role-filter">
+            Role
+            <select id="users-role-filter">
+                <option value="all">All roles</option>
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+            </select>
+        </label>
+        <div class="user-filter-actions">
+            <button type="submit">Apply filters</button>
+            <button id="users-clear-filters" type="button">Clear</button>
+        </div>
+    </form>
     <p id="users-loading" role="status">Loading users...</p>
     <p id="users-error" class="form-error" role="alert" hidden></p>
     <p id="users-empty" hidden>No users found.</p>
@@ -8,6 +26,7 @@
         <table id="users-table" aria-label="Users" hidden>
             <thead>
                 <tr>
+                    <th scope="col">Display name</th>
                     <th scope="col">Username</th>
                     <th scope="col">Email</th>
                     <th scope="col">Role</th>

@@ -32,37 +32,56 @@ const userAdminApi = async (req, res, next) => {
         return res.status(400).json({ error: 'Page must be a positive integer.' });
     }
 
-
     const page = Number(pageParam);
     if (!Number.isSafeInteger(page)) {
         return res.status(400).json({ error: 'Page must be a positive integer.' });
     }
 
+    const role = req.query.role ?? 'all';
+    if (typeof role !== 'string' || !['all', 'admin', 'user'].includes(role)) {
+        return res.status(400).json({ error: 'Role must be all, admin, or user.' });
+    }
 
-    const limit = 10; // Number of users per page
+    const searchParam = req.query.search ?? '';
+    if (typeof searchParam !== 'string' || searchParam.length > 100) {
+        return res.status(400).json({ error: 'Search must be a string of 100 characters or fewer.' });
+    }
 
+    const search = searchParam.trim();
+    const limit = 10;
+    const filter = {};
+    if (role !== 'all') {
+        filter.role = role;
+    }
+    if (search) {
+        const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        filter.$or = ['displayName', 'username', 'email'].map((field) => ({
+            [field]: { $regex: escapedSearch, $options: 'i' }
+        }));
+    }
 
     try {
         const users = getDb().collection('users');
         const [totalItems, data] = await Promise.all([
-            users.countDocuments(),
-            users.find({}, {
-                projection: { displayName: 1, email: 1, role: 1, createdAt: 1 }
+            users.countDocuments(filter),
+            users.find(filter, {
+                projection: { displayName: 1, username: 1, email: 1, role: 1, createdAt: 1 }
             })
                 .collation({ locale: 'en', strength: 2 })
-                .sort({displayName: 1, _id: 1})
+                .sort({ displayName: 1, _id: 1 })
                 .skip((page - 1) * limit)
                 .limit(limit)
                 .toArray()
         ]);
-
 
         return res.json({
             metadata: {
                 page,
                 limit,
                 totalItems,
-                totalPages: Math.ceil(totalItems / limit)
+                totalPages: Math.ceil(totalItems / limit),
+                role,
+                search
             },
             data
         });

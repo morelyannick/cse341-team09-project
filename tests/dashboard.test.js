@@ -131,7 +131,9 @@ describe('account navigation and dashboards', () => {
       page: 1,
       limit: 10,
       totalItems: 13,
-      totalPages: 2
+      totalPages: 2,
+      role: 'all',
+      search: ''
     });
     expect(firstPage.body.data).toHaveLength(10);
     expect(firstPage.body.data.map((user) => user.displayName)).toEqual([
@@ -174,5 +176,82 @@ describe('account navigation and dashboards', () => {
     const response = await adminAgent.get('/api/users?page=0');
     expect(response.status).toBe(400);
     expect(response.body.error).toBe('Page must be a positive integer.');
+  });
+
+  test('filters users by role and searches display name, username, and email across pages', async () => {
+    const adminAgent = request.agent(app);
+    await registerAccount(adminAgent, 'Filters Admin', 'filters-admin@example.com');
+    await getDb().collection('users').updateOne(
+      { email: 'filters-admin@example.com' },
+      { $set: { role: 'admin' } }
+    );
+
+    const bulkUsers = Array.from({ length: 12 }, (_, index) => ({
+      displayName: `Bulk Match ${String(index + 1).padStart(2, '0')}`,
+      username: `bulk-handle-${index + 1}`,
+      email: `bulk-${index + 1}@example.com`,
+      passwordHash: 'not-returned',
+      role: 'user',
+      createdAt: new Date()
+    }));
+    await getDb().collection('users').insertMany([
+      ...bulkUsers,
+      {
+        displayName: 'Unique Display Token',
+        username: 'ordinary-handle',
+        email: 'display@example.com',
+        role: 'user'
+      },
+      {
+        displayName: 'Ordinary Name',
+        username: 'unique-handle-token',
+        email: 'handle@example.com',
+        role: 'user'
+      },
+      {
+        displayName: 'Another Name',
+        username: 'another-handle',
+        email: 'unique-email-token@example.com',
+        role: 'user'
+      }
+    ]);
+
+    const firstPage = await adminAgent.get('/api/users?role=user&search=bulk%20match');
+    expect(firstPage.status).toBe(200);
+    expect(firstPage.body.metadata).toEqual({
+      page: 1,
+      limit: 10,
+      totalItems: 12,
+      totalPages: 2,
+      role: 'user',
+      search: 'bulk match'
+    });
+    expect(firstPage.body.data).toHaveLength(10);
+    expect(firstPage.body.data.every((user) => user.role === 'user')).toBe(true);
+
+    const secondPage = await adminAgent.get('/api/users?page=2&role=user&search=bulk%20match');
+    expect(secondPage.status).toBe(200);
+    expect(secondPage.body.metadata).toEqual({
+      page: 2,
+      limit: 10,
+      totalItems: 12,
+      totalPages: 2,
+      role: 'user',
+      search: 'bulk match'
+    });
+    expect(secondPage.body.data).toHaveLength(2);
+
+    const byDisplayName = await adminAgent.get('/api/users?search=unique%20display%20token');
+    expect(byDisplayName.body.data.map((user) => user.displayName)).toEqual(['Unique Display Token']);
+
+    const byUsername = await adminAgent.get('/api/users?search=unique-handle-token');
+    expect(byUsername.body.data.map((user) => user.username)).toEqual(['unique-handle-token']);
+
+    const byEmail = await adminAgent.get('/api/users?search=unique-email-token%40example.com');
+    expect(byEmail.body.data.map((user) => user.email)).toEqual(['unique-email-token@example.com']);
+
+    const adminsOnly = await adminAgent.get('/api/users?role=admin');
+    expect(adminsOnly.body.data.map((user) => user.role)).toEqual(['admin']);
+    expect(adminsOnly.body.metadata.role).toBe('admin');
   });
 });

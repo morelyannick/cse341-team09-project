@@ -85,6 +85,27 @@ const openApiDocument = {
                             minimum: 1,
                             default: 1
                         }
+                    },
+                    {
+                        name: 'role',
+                        in: 'query',
+                        description: 'Filter by account role.',
+                        required: false,
+                        schema: {
+                            type: 'string',
+                            enum: ['all', 'user', 'admin'],
+                            default: 'all'
+                        }
+                    },
+                    {
+                        name: 'search',
+                        in: 'query',
+                        description: 'Case-insensitive search in display name, username, and email.',
+                        required: false,
+                        schema: {
+                            type: 'string',
+                            maxLength: 100
+                        }
                     }
                 ],
                 responses: {
@@ -98,12 +119,14 @@ const openApiDocument = {
                                     properties: {
                                         metadata: {
                                             type: 'object',
-                                            required: ['page', 'limit', 'totalItems', 'totalPages'],
+                                            required: ['page', 'limit', 'totalItems', 'totalPages', 'role', 'search'],
                                             properties: {
                                                 page: { type: 'integer', example: 1 },
                                                 limit: { type: 'integer', example: 10 },
                                                 totalItems: { type: 'integer', example: 50 },
-                                                totalPages: { type: 'integer', example: 5 }
+                                                totalPages: { type: 'integer', example: 5 },
+                                                role: { type: 'string', enum: ['all', 'user', 'admin'], example: 'admin' },
+                                                search: { type: 'string', example: 'john' }
                                             }
                                         },
                                         data: {
