@@ -12,6 +12,7 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
+
 /**
  * @openapi
  * /api/trips:

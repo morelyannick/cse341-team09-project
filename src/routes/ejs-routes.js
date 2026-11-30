@@ -4,6 +4,7 @@ import { bookingConfirmationPage, bookingPage, processBookingRequest } from '../
 import { tripDetailsPage, tripListPage, trainsPage } from '../controllers/trip-pages.js';
 import { requireAuth } from '../middleware/auth.js';
 
+
 const router = Router();
 
 router.get('/', homePage);
