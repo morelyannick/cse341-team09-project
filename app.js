@@ -1,3 +1,4 @@
+import session from 'express-session';
 import express from 'express';
 import Path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,6 +13,31 @@ const __dirname = Path.dirname(__filename);
 
 const app = express();
 
+// Parse JSON and URL-encoded request bodies.
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true'
+    }
+  })
+);
+
+// Sincroniza req.session.user con req.user para que requireAuth siempre lo encuentre
+app.use((req, res, next) => {
+  if (req.session?.user && !req.user) {
+    req.user = req.session.user;
+  }
+  next();
+});
+
 // Add version info to res.locals for access in templates.
 app.use((req, res, next) => {
     res.locals.appVersion = pkg.version;
@@ -22,10 +48,6 @@ app.use((req, res, next) => {
 app.use(express.static(Path.join(__dirname, 'public')));
 app.set('view engine', 'ejs');
 app.set('views', Path.join(__dirname, 'src/views'));
-
-// Parse JSON and URL-encoded request bodies.
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.use(globalMiddleware);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
@@ -55,3 +77,5 @@ app.use((err, req, res, next) => {
 });
 
 export default app;
+
+
