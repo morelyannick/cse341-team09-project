@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { homePage, aboutPage, testErrorPage } from './index.js';
+import apiRoutes from './api-routes.js';
+import ejsRoutes from './ejs-routes.js';
 import authRouter from './auth.js';
 import dashboardRouter from './dashboard.js';
 

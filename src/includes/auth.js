@@ -56,6 +56,18 @@ const requireAdmin = (req, res, next) => {
     return next();
 };
 
+// API version of requireAdmin: fetch() callers need a JSON status, not a redirect to an HTML page.
+const requireApiAdmin = (req, res, next) => {
+    if (!req.user) {
+        return res.status(401).json({ error: 'Authentication required' });
+    }
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required' });
+    }
+
+    return next();
+};
+
 const dashboardPathFor = (user) => user.role === 'admin' ? '/admin/dashboard' : '/dashboard';
 
-export { createSession, dashboardPathFor, destroySession, requireAdmin, requireAuth };
+export { createSession, dashboardPathFor, destroySession, requireAdmin, requireApiAdmin, requireAuth };
