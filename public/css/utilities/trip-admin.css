@@ -188,3 +188,39 @@
     font-size: var(--font-size-sm);
     font-weight: 600;
 }
+
+/* Search and filters (W05) */
+.trip-admin .trip-admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-md);
+    margin: var(--space-md) 0;
+    padding: var(--space-md);
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: var(--clr-surface);
+}
+
+.trip-admin .trip-admin-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-weight: 600;
+    font-size: var(--font-size-sm);
+}
+
+.trip-admin .trip-admin-filters input,
+.trip-admin .trip-admin-filters select {
+    box-sizing: border-box;
+    height: 3.8rem;
+    min-width: 18rem;
+    padding: 6px 8px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.trip-admin .trip-admin-filter-buttons {
+    display: flex;
+    gap: 8px;
+}
