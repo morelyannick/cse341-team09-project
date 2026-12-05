@@ -7,8 +7,8 @@ describe('Trips API', () => {
     const response = await request(app).get('/api/trips');
 
     expect(response.status).toBe(200);
-    expect(response.body).toHaveLength(6);
-    expect(response.body[0]).toHaveProperty('operatingMonths');
+    expect(response.body.trips).toHaveLength(6);
+    expect(response.body.trips[0]).toHaveProperty('operatingMonths');
   });
 
   test('returns a trip by ID and reports missing trips', async () => {

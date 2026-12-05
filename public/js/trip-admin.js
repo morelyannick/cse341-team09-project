@@ -1,9 +1,10 @@
-// Trip admin page (Feature Set 5). Loads trips from the API, and edits or
-// deletes them through PUT and DELETE /api/trips/:id without reloading the page.
-// Every value from the API is written with textContent, never innerHTML.
+// Trip admin page (Feature Set 5). Loads trips from the API one page at a time,
+// and edits or deletes them through PUT and DELETE /api/trips/:id without
+// reloading the page. Every value from the API is written with textContent.
 
 (() => {
     const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const PAGE_SIZE = 10;
 
     const statusEl = document.getElementById('trip-admin-status');
     const listEl = document.getElementById('trip-admin-list');
@@ -15,11 +16,19 @@
     const schedulesEl = document.getElementById('trip-editor-schedules');
     const regionsEl = document.getElementById('trip-editor-regions');
     const saveBtn = document.getElementById('trip-editor-save');
+    const pagerEl = document.getElementById('trip-admin-pagination');
+    const prevBtn = document.getElementById('trip-admin-prev');
+    const nextBtn = document.getElementById('trip-admin-next');
+    const pageInfoEl = document.getElementById('trip-admin-page-info');
 
-    let trips = [];
+    let trips = []; // the trips on the current page
+    let tripSummaries = []; // id, name and region of every trip, for the editor
     let stations = [];
     let schedules = [];
     let editingTripId = null;
+    let pagination = null;
+    let currentPage = 1;
+    let latestRequest = 0;
 
     const setStatus = (message) => {
         statusEl.textContent = message;
@@ -31,7 +40,7 @@
     };
 
     const tripName = (id) => {
-        const trip = trips.find((item) => item.id === id);
+        const trip = tripSummaries.find((item) => item.id === id);
         return trip ? trip.name : id;
     };
 
@@ -67,10 +76,6 @@
 
     const renderList = () => {
         listEl.replaceChildren();
-        if (trips.length === 0) {
-            setStatus('There are no trips.');
-            return;
-        }
         trips.forEach((trip) => {
             const row = rowTemplate.content.firstElementChild.cloneNode(true);
             row.dataset.tripId = trip.id;
@@ -88,17 +93,69 @@
         });
     };
 
-    const loadData = async () => {
-        const [tripsResult, optionsResult] = await Promise.all([
-            requestJson('/api/trips'),
-            requestJson('/api/admin/trip-options')
-        ]);
-        if (!tripsResult.ok || !optionsResult.ok) {
-            const message = authProblem(optionsResult.status) || 'Could not load trips. Please refresh the page.';
-            throw new Error(message);
+    // ---------- paging ----------
+
+    // Shows "Page 2 of 3" and turns Previous/Next on or off from the API's metadata.
+    const renderPager = () => {
+        const { page, totalPages, totalItems } = pagination;
+        pageInfoEl.textContent = `Page ${page} of ${Math.max(totalPages, 1)}`;
+        prevBtn.disabled = !pagination.hasPreviousPage;
+        nextBtn.disabled = !pagination.hasNextPage;
+        pagerEl.hidden = totalItems === 0;
+
+        if (totalItems === 0) {
+            setStatus('There are no trips.');
+        } else {
+            const first = (page - 1) * pagination.limit + 1;
+            const last = first + trips.length - 1;
+            setStatus(`Showing ${first}–${last} of ${totalItems} trips`);
         }
-        trips = tripsResult.body.sort((a, b) => a.name.localeCompare(b.name));
-        ({ stations, schedules } = optionsResult.body);
+    };
+
+    // Loads one page of trips. Each call gets a number, and only the newest call
+    // is allowed to draw, so a slow older response can't replace a newer page.
+    const loadPage = async (page) => {
+        const requestId = ++latestRequest;
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        setStatus('Loading trips…');
+
+        try {
+            const result = await requestJson(`/api/trips?page=${page}&limit=${PAGE_SIZE}`);
+            if (requestId !== latestRequest) {
+                return;
+            }
+            if (!result.ok) {
+                setStatus((result.body && result.body.error) || 'Could not load trips. Please try again.');
+                return;
+            }
+
+            // A delete can empty the last page; step back so the list isn't blank.
+            if (result.body.trips.length === 0 && page > 1) {
+                await loadPage(page - 1);
+                return;
+            }
+
+            ({ trips, pagination } = result.body);
+            currentPage = pagination.page;
+            renderList();
+            renderPager();
+        } catch (error) {
+            if (requestId === latestRequest) {
+                setStatus('Could not reach the server. Please try again.');
+            }
+            console.error(error);
+        }
+    };
+
+    // Stations, schedules and trip names for the editor. Admin-only, so a 401 or
+    // 403 here also tells us the session ended or the account isn't an admin.
+    const loadOptions = async () => {
+        const result = await requestJson('/api/admin/trip-options');
+        if (!result.ok) {
+            throw new Error(authProblem(result.status) || 'Could not load trips. Please refresh the page.');
+        }
+        ({ stations, schedules, trips: tripSummaries } = result.body);
     };
 
     // ---------- editor ----------
@@ -175,7 +232,7 @@
         fillSelect(form.elements.endStation, trip.endStation);
         fillMonths(trip.operatingMonths || []);
         fillSchedules(trip.id);
-        regionsEl.replaceChildren(...[...new Set(trips.map((item) => item.region))].map((region) => {
+        regionsEl.replaceChildren(...[...new Set(tripSummaries.map((item) => item.region))].map((region) => {
             const option = document.createElement('option');
             option.value = region;
             return option;
@@ -217,17 +274,21 @@
                 return;
             }
 
-            // Update this trip and any moved schedules in memory, then redraw the list.
-            const index = trips.findIndex((trip) => trip.id === editingTripId);
-            trips[index] = result.body;
+            // Update the moved schedules and the trip's name in memory, then reload
+            // this page, because a new name can move the trip to a different position.
             schedules.forEach((schedule) => {
                 if (changes.scheduleIds.includes(schedule.id)) {
                     schedule.tripId = editingTripId;
                 }
             });
+            const summary = tripSummaries.find((item) => item.id === editingTripId);
+            if (summary) {
+                summary.name = result.body.name;
+                summary.region = result.body.region;
+            }
             dialog.close();
-            renderList();
-            setStatus(`Saved ${result.body.name}.`);
+            await loadPage(currentPage);
+            setStatus(`Saved ${result.body.name}. ${statusEl.textContent}`);
         } catch (error) {
             showErrors(['Could not reach the server. Please try again.']);
             console.error(error);
@@ -244,9 +305,9 @@
         try {
             const result = await requestJson(`/api/trips/${encodeURIComponent(tripId)}`, { method: 'DELETE' });
             if (result.status === 204) {
-                trips = trips.filter((item) => item.id !== tripId);
-                renderList();
-                setStatus(`Deleted ${trip.name}.`);
+                tripSummaries = tripSummaries.filter((item) => item.id !== tripId);
+                await loadPage(currentPage);
+                setStatus(`Deleted ${trip.name}. ${statusEl.textContent}`);
                 return;
             }
             const message = authProblem(result.status) || (result.body && result.body.error) || `Delete failed (${result.status})`;
@@ -259,12 +320,13 @@
 
     form.addEventListener('submit', saveTrip);
     document.getElementById('trip-editor-cancel').addEventListener('click', () => dialog.close());
+    prevBtn.addEventListener('click', () => loadPage(currentPage - 1));
+    nextBtn.addEventListener('click', () => loadPage(currentPage + 1));
 
     const start = async () => {
         try {
-            await loadData();
-            renderList();
-            setStatus(`${trips.length} trips`);
+            await loadOptions();
+            await loadPage(1);
         } catch (error) {
             setStatus(error.message);
         }

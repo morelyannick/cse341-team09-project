@@ -112,11 +112,13 @@ const initializeTripList = async () => {
     };
 
     try {
-        const response = await fetch('/api/trips');
+        // The trips API returns one page at a time. This page filters on the client,
+        // so it asks for the largest page (50) until the trip list gets its own paging.
+        const response = await fetch('/api/trips?limit=50');
         if (!response.ok) {
             throw new Error(`Failed to load trips (${response.status})`);
         }
-        trips = await response.json();
+        ({ trips } = await response.json());
         if (!Array.isArray(trips)) {
             throw new Error('Trip API returned an invalid response');
         }

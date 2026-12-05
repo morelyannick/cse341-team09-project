@@ -165,3 +165,26 @@
     justify-content: flex-end;
     gap: 8px;
 }
+
+/* Paging controls (W05) */
+.trip-admin .trip-admin-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+}
+
+.trip-admin .trip-admin-pagination[hidden] {
+    display: none;
+}
+
+.trip-admin .trip-admin-pagination button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.trip-admin #trip-admin-page-info {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+}

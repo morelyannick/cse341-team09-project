@@ -1,11 +1,17 @@
 <%- include('../partials/header') %>
 <section class="trip-admin">
     <h1><%= title %></h1>
-    <p>Edit or delete scenic trips. Changes are saved through the trips API and the list updates without reloading the page.</p>
+    <p>Edit or delete scenic trips, 10 at a time. Changes are saved through the trips API and the list updates without reloading the page.</p>
     <p><a href="/admin/dashboard">&larr; Back to the Admin Dashboard</a></p>
 
     <p id="trip-admin-status" class="trip-admin-status" role="status" aria-live="polite">Loading trips…</p>
     <ul id="trip-admin-list" class="trip-admin-list"></ul>
+
+    <nav id="trip-admin-pagination" class="trip-admin-pagination" aria-label="Trip pages" hidden>
+        <button type="button" id="trip-admin-prev" disabled>&larr; Previous</button>
+        <span id="trip-admin-page-info" aria-live="polite">Page 1 of 1</span>
+        <button type="button" id="trip-admin-next" disabled>Next &rarr;</button>
+    </nav>
 
     <template id="trip-admin-row">
         <li class="trip-admin-row">
