@@ -56,6 +56,7 @@ describe('Trip admin page access', () => {
     expect(response.text).toContain('id="trip-admin-list"');
     expect(response.text).toContain('/js/trip-admin.js');
     expect(response.text).toContain('id="trip-admin-pagination"');
+    expect(response.text).toContain('id="trip-admin-filters"');
   });
 
   test('redirects /trips-admin to the trip admin page', async () => {
@@ -208,7 +209,7 @@ describe('GET /api/admin/trip-options', () => {
     const spec = (await request(app).get('/api/openapi.json')).body;
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('get');
     const listParams = spec.paths['/api/trips'].get.parameters.map((param) => param.name);
-    expect(listParams).toEqual(expect.arrayContaining(['page', 'limit']));
+    expect(listParams).toEqual(expect.arrayContaining(['page', 'limit', 'region', 'season', 'q']));
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('put');
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('delete');
     expect(spec.paths).toHaveProperty('/api/admin/trip-options');

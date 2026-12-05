@@ -14,8 +14,8 @@ const router = Router();
  * @openapi
  * /api/trips:
  *   get:
- *     summary: List scenic trips, one page at a time
- *     description: Returns trips sorted by name, with metadata about the page and the filters that were applied. A page past the last one returns 200 with an empty trips array.
+ *     summary: List, filter and search scenic trips, one page at a time
+ *     description: Returns trips sorted by name, with metadata about the page and the filters that were applied. Filters combine (AND), and the results are paged. A page past the last one, or a search with no matches, returns 200 with an empty trips array.
  *     parameters:
  *       - in: query
  *         name: page
@@ -36,12 +36,22 @@ const router = Router();
  *         name: region
  *         schema:
  *           type: string
- *         description: Only trips in this region (exact match)
+ *           maxLength: 50
+ *           example: kansai
+ *         description: Only trips in this region (exact match, any letter case). Letters, spaces or hyphens.
  *       - in: query
  *         name: season
  *         schema:
  *           type: string
- *         description: Only trips whose best season is this value (exact match)
+ *           enum: [spring, summer, autumn, winter]
+ *         description: Only trips whose best season is this value (any letter case)
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: gorge
+ *         description: Keyword search. Matches the text anywhere in the trip name or description, ignoring letter case.
  *     responses:
  *       200:
  *         description: One page of trips with pagination metadata
@@ -68,8 +78,9 @@ const router = Router();
  *                   properties:
  *                     region: { type: string, nullable: true, example: null }
  *                     season: { type: string, nullable: true, example: null }
+ *                     q: { type: string, nullable: true, example: null }
  *       400:
- *         description: Invalid page, limit or filter
+ *         description: Invalid page, limit, region, season or q
  *         content:
  *           application/json:
  *             example:

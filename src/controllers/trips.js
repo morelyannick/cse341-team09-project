@@ -22,10 +22,17 @@ export async function getTripById(req, res) {
   return res.status(200).json(trip);
 }
 
-// ---------- Trip list: pagination (W05) ----------
+// ---------- Trip list: pagination, filters and search (W05) ----------
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
+const MAX_SEARCH_LENGTH = 100;
+const LIST_SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const REGION_PATTERN = /^[a-z][a-z -]{0,49}$/;
+
+// Escapes characters that mean something in a regular expression, so a search
+// for "a.b" or "(" matches that text literally instead of acting as a pattern.
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Query values arrive as strings, or as arrays when a name is repeated
 // (?page=1&page=2). Returns the whole number, or null when the value is invalid.
@@ -36,11 +43,11 @@ function parseWholeNumber(value) {
   return Number(value);
 }
 
-// Reads page, limit, region and season from the query string.
+// Reads page, limit, region, season and q from the query string.
 // Returns { errors } when something is invalid, otherwise { query }.
 function parseTripListQuery(rawQuery) {
   const errors = [];
-  const query = { page: 1, limit: DEFAULT_LIMIT, region: null, season: null };
+  const query = { page: 1, limit: DEFAULT_LIMIT, region: null, season: null, q: null };
 
   if (rawQuery.page !== undefined) {
     const page = parseWholeNumber(rawQuery.page);
@@ -60,19 +67,51 @@ function parseTripListQuery(rawQuery) {
     }
   }
 
-  for (const field of ['region', 'season']) {
+  // Filters are optional. An empty value (?region=) means "no filter", the same
+  // as leaving it out, which is what the "All regions" option sends.
+  for (const field of ['region', 'season', 'q']) {
     const value = rawQuery[field];
-    if (value === undefined || value === '') {
+    if (value === undefined) {
       continue;
     }
     if (typeof value !== 'string') {
       errors.push(`${field} must be a single value`);
+      continue;
+    }
+    const text = field === 'q' ? value.trim() : value.trim().toLowerCase();
+    if (text === '') {
+      continue;
+    }
+
+    if (field === 'region' && !REGION_PATTERN.test(text)) {
+      errors.push('region must be a region name of letters, spaces or hyphens (at most 50 characters)');
+    } else if (field === 'season' && !LIST_SEASONS.includes(text)) {
+      errors.push(`season must be one of: ${LIST_SEASONS.join(', ')}`);
+    } else if (field === 'q' && text.length > MAX_SEARCH_LENGTH) {
+      errors.push(`q must be at most ${MAX_SEARCH_LENGTH} characters`);
     } else {
-      query[field] = value;
+      query[field] = text;
     }
   }
 
   return errors.length > 0 ? { errors } : { query };
+}
+
+// Builds the MongoDB filter. Region and season are exact matches; q looks for
+// the text anywhere in the name or the description, ignoring letter case.
+function buildTripFilter({ region, season, q }) {
+  const filter = {};
+  if (region) {
+    filter.region = region;
+  }
+  if (season) {
+    filter.bestSeason = season;
+  }
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q), 'i');
+    filter.$or = [{ name: pattern }, { description: pattern }];
+  }
+  return filter;
 }
 
 export async function getAllTrips(req, res) {
@@ -81,15 +120,8 @@ export async function getAllTrips(req, res) {
     return res.status(400).json({ error: 'Invalid query parameters', errors });
   }
 
-  const filter = {};
-  if (query.region) {
-    filter.region = query.region;
-  }
-  if (query.season) {
-    filter.bestSeason = query.season;
-  }
-
   try {
+    const filter = buildTripFilter(query);
     const { trips, totalItems } = await findTrips({ filter, page: query.page, limit: query.limit });
     const totalPages = Math.ceil(totalItems / query.limit);
 
@@ -103,7 +135,7 @@ export async function getAllTrips(req, res) {
         hasNextPage: query.page < totalPages,
         hasPreviousPage: query.page > 1
       },
-      filters: { region: query.region, season: query.season }
+      filters: { region: query.region, season: query.season, q: query.q }
     });
   } catch (error) {
     console.error('Error listing trips:', error);
