@@ -5,7 +5,7 @@ import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllTrains } from '../controllers/trains.js';
 import swaggerSpecs from '../swagger.js';
 // Trip admin (Feature Set 5)
-import { updateTrip, deleteTrip, getTripAdminOptions } from '../controllers/trips.js';
+import { createTrip, updateTrip, deleteTrip, getTripAdminOptions } from '../controllers/trips.js';
 import { requireApiAdmin } from '../includes/auth.js';
 
 const router = Router();
@@ -166,6 +166,47 @@ router.get('/api/bookings', getAllBookings);
 router.get('/api/trains', getAllTrains);
 
 // ---------- Trip admin (Feature Set 5) ----------
+/**
+ * @openapi
+ * /api/trips:
+ *   post:
+ *     summary: Create a trip (admin only)
+ *     description: >
+ *       Requires a signed-in admin session (sign in at /login first; the browser sends the session cookie).
+ *       The id must be unique and use lowercase letters, numbers and hyphens. startStation and endStation
+ *       must be existing station ids. New trips start with no schedules.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           example:
+ *             id: lantern-coast-express
+ *             name: Lantern Coast Express
+ *             description: Evening run along the Kansai coast.
+ *             region: kansai
+ *             startStation: osaka
+ *             endStation: wakayama
+ *             duration: 2 hours
+ *             distance: 95
+ *             bestSeason: summer
+ *             highlights: [Sunset over the bay]
+ *             operatingMonths: [6, 7, 8]
+ *     responses:
+ *       201:
+ *         description: The created trip
+ *       400:
+ *         description: Invalid trip data (each problem listed in errors)
+ *       401:
+ *         description: Not signed in
+ *       403:
+ *         description: Signed in, but not an admin
+ *       409:
+ *         description: A trip with this id already exists
+ *       500:
+ *         description: Failed to create trip
+ */
+router.post('/api/trips', requireApiAdmin, createTrip);
+
 /**
  * @openapi
  * /api/trips/{id}:

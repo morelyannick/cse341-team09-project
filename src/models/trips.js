@@ -51,3 +51,10 @@ export async function getStationOptions() {
     .sort({ name: 1 })
     .toArray();
 }
+
+// Saves a new trip. The schema's rules (required fields, distance >= 0, unique id)
+// run on save, so the database never holds a half-filled trip.
+export async function createTrip(trip) {
+  const created = await Trip.create(trip);
+  return created.toObject();
+}
