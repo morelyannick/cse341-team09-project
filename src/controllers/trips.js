@@ -1,6 +1,7 @@
 import {
   getTripById as findTripById,
-  getAllTrips as findAllTrips,
+  findTrips,
+  getTripSummaries,
   updateTrip as saveTripChanges,
   deleteTrip as removeTrip,
   getStationOptions
@@ -21,15 +22,93 @@ export async function getTripById(req, res) {
   return res.status(200).json(trip);
 }
 
-export async function getAllTrips(req, res) {
-  const { region, season } = req.query;
-  if ((region !== undefined && typeof region !== 'string')
-      || (season !== undefined && typeof season !== 'string')) {
-    return res.status(400).json({ error: 'Region and season filters must be strings' });
+// ---------- Trip list: pagination (W05) ----------
+
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 50;
+
+// Query values arrive as strings, or as arrays when a name is repeated
+// (?page=1&page=2). Returns the whole number, or null when the value is invalid.
+function parseWholeNumber(value) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    return null;
+  }
+  return Number(value);
+}
+
+// Reads page, limit, region and season from the query string.
+// Returns { errors } when something is invalid, otherwise { query }.
+function parseTripListQuery(rawQuery) {
+  const errors = [];
+  const query = { page: 1, limit: DEFAULT_LIMIT, region: null, season: null };
+
+  if (rawQuery.page !== undefined) {
+    const page = parseWholeNumber(rawQuery.page);
+    if (page === null || page < 1) {
+      errors.push('page must be a whole number of 1 or more');
+    } else {
+      query.page = page;
+    }
   }
 
-  const trips = await findAllTrips({ region, season });
-  return res.status(200).json(trips);
+  if (rawQuery.limit !== undefined) {
+    const limit = parseWholeNumber(rawQuery.limit);
+    if (limit === null || limit < 1 || limit > MAX_LIMIT) {
+      errors.push(`limit must be a whole number from 1 to ${MAX_LIMIT}`);
+    } else {
+      query.limit = limit;
+    }
+  }
+
+  for (const field of ['region', 'season']) {
+    const value = rawQuery[field];
+    if (value === undefined || value === '') {
+      continue;
+    }
+    if (typeof value !== 'string') {
+      errors.push(`${field} must be a single value`);
+    } else {
+      query[field] = value;
+    }
+  }
+
+  return errors.length > 0 ? { errors } : { query };
+}
+
+export async function getAllTrips(req, res) {
+  const { errors, query } = parseTripListQuery(req.query);
+  if (errors) {
+    return res.status(400).json({ error: 'Invalid query parameters', errors });
+  }
+
+  const filter = {};
+  if (query.region) {
+    filter.region = query.region;
+  }
+  if (query.season) {
+    filter.bestSeason = query.season;
+  }
+
+  try {
+    const { trips, totalItems } = await findTrips({ filter, page: query.page, limit: query.limit });
+    const totalPages = Math.ceil(totalItems / query.limit);
+
+    return res.status(200).json({
+      trips,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        totalItems,
+        totalPages,
+        hasNextPage: query.page < totalPages,
+        hasPreviousPage: query.page > 1
+      },
+      filters: { region: query.region, season: query.season }
+    });
+  } catch (error) {
+    console.error('Error listing trips:', error);
+    return res.status(500).json({ error: 'Failed to load trips' });
+  }
 }
 
 // ---------- Trip admin (Feature Set 5): admin-only update and delete ----------
@@ -170,8 +249,12 @@ export async function deleteTrip(req, res) {
 // Station and schedule choices for the trip editor.
 export async function getTripAdminOptions(req, res) {
   try {
-    const [stations, schedules] = await Promise.all([getStationOptions(), getScheduleOptions()]);
-    return res.status(200).json({ stations, schedules });
+    const [stations, schedules, trips] = await Promise.all([
+      getStationOptions(),
+      getScheduleOptions(),
+      getTripSummaries()
+    ]);
+    return res.status(200).json({ stations, schedules, trips });
   } catch (error) {
     console.error('Error loading trip admin options:', error);
     return res.status(500).json({ error: 'Failed to load trip options' });

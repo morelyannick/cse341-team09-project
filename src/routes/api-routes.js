@@ -14,27 +14,69 @@ const router = Router();
  * @openapi
  * /api/trips:
  *   get:
- *     summary: List all scenic trips
+ *     summary: List scenic trips, one page at a time
+ *     description: Returns trips sorted by name, with metadata about the page and the filters that were applied. A page past the last one returns 200 with an empty trips array.
  *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number, starting at 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *         description: Trips per page (at most 50)
  *       - in: query
  *         name: region
  *         schema:
  *           type: string
+ *         description: Only trips in this region (exact match)
  *       - in: query
  *         name: season
  *         schema:
  *           type: string
+ *         description: Only trips whose best season is this value (exact match)
  *     responses:
  *       200:
- *         description: Array of trips returned successfully
+ *         description: One page of trips with pagination metadata
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 type: object
+ *               type: object
+ *               properties:
+ *                 trips:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page: { type: integer, example: 1 }
+ *                     limit: { type: integer, example: 10 }
+ *                     totalItems: { type: integer, example: 6 }
+ *                     totalPages: { type: integer, example: 1 }
+ *                     hasNextPage: { type: boolean, example: false }
+ *                     hasPreviousPage: { type: boolean, example: false }
+ *                 filters:
+ *                   type: object
+ *                   properties:
+ *                     region: { type: string, nullable: true, example: null }
+ *                     season: { type: string, nullable: true, example: null }
  *       400:
- *         description: Invalid filter
+ *         description: Invalid page, limit or filter
+ *         content:
+ *           application/json:
+ *             example:
+ *               error: Invalid query parameters
+ *               errors: ["limit must be a whole number from 1 to 50"]
+ *       500:
+ *         description: Failed to load trips
  */
 router.get('/api/trips', getAllTrips);
 
@@ -212,7 +254,7 @@ router.delete('/api/trips/:id', requireApiAdmin, deleteTrip);
  *     description: Requires a signed-in admin session.
  *     responses:
  *       200:
- *         description: All stations (id, name, region) and all schedules with the trip each belongs to
+ *         description: All stations (id, name, region), all schedules with the trip each belongs to, and every trip id, name and region
  *       401:
  *         description: Not signed in
  *       403:

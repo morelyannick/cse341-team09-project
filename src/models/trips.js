@@ -5,17 +5,25 @@ export async function getTripById(id) {
   return Trip.findOne({ id }).lean();
 }
 
-export async function getAllTrips({ region, season } = {}) {
-  const filters = {};
+// Returns one page of trips plus the total number of trips that match the filter.
+// Sorting by name, then _id, gives every trip a fixed position, so a trip never
+// shows up on two pages or gets skipped when two trips share a name.
+export async function findTrips({ filter = {}, page = 1, limit = 10 } = {}) {
+  const [trips, totalItems] = await Promise.all([
+    Trip.find(filter)
+      .sort({ name: 1, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Trip.countDocuments(filter)
+  ]);
 
-  if (region) {
-    filters.region = region;
-  }
-  if (season) {
-    filters.bestSeason = season;
-  }
+  return { trips, totalItems };
+}
 
-  return Trip.find(filters).lean();
+// Id, name and region of every trip, for the admin editor's schedule list.
+export async function getTripSummaries() {
+  return Trip.find({}, { _id: 0, id: 1, name: 1, region: 1 }).sort({ name: 1 }).lean();
 }
 
 // Updates the editable fields of a trip. The id is never changed.
