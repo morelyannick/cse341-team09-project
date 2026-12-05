@@ -11,27 +11,73 @@ const router = Router();
  * @openapi
  * /api/trips:
  *   get:
- *     summary: List all scenic trips
+ *     summary: List scenic trips with optional filtering and pagination
  *     parameters:
  *       - in: query
  *         name: region
  *         schema:
  *           type: string
+ *         description: Filter trips by region
  *       - in: query
  *         name: season
  *         schema:
  *           type: string
+ *         description: Filter trips by best season
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number. Supplying page enables paginated response.
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of trips per page. Maximum 100.
  *     responses:
  *       200:
- *         description: Array of trips returned successfully
+ *         description: Trips returned successfully. Requests without page or limit receive an array; paginated requests receive an object with trips, pagination, and filterOptions.
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 type: object
+ *               oneOf:
+ *                 - type: array
+ *                   items:
+ *                     type: object
+ *                 - type: object
+ *                   properties:
+ *                     trips:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                     pagination:
+ *                       type: object
+ *                       properties:
+ *                         page:
+ *                           type: integer
+ *                         limit:
+ *                           type: integer
+ *                         total:
+ *                           type: integer
+ *                         totalPages:
+ *                           type: integer
+ *                     filterOptions:
+ *                       type: object
+ *                       properties:
+ *                         regions:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         seasons:
+ *                           type: array
+ *                           items:
+ *                             type: string
  *       400:
- *         description: Invalid filter
+ *         description: Invalid filter or pagination parameter
  */
 router.get('/api/trips', getAllTrips);
 
