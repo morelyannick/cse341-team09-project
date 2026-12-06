@@ -24,6 +24,11 @@ const router = Router();
  *           type: string
  *         description: Filter trips by best season
  *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Search trip names and descriptions (case-insensitive)
+ *       - in: query
  *         name: page
  *         schema:
  *           type: integer
