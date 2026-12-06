@@ -96,6 +96,112 @@ const hookUserBookings = async () => {
     }
 };
 
+const hookUserAdmin = () => {
+    const listEl = document.getElementById('users-list');
+    if (!listEl) {
+        return;
+    }
+
+    const loadingEl = document.getElementById('users-loading');
+    const errorEl = document.getElementById('users-error');
+    const emptyEl = document.getElementById('users-empty');
+    const tableEl = document.getElementById('users-table');
+    const paginationEl = document.getElementById('users-pagination');
+    const pageInfoEl = document.getElementById('users-page-info');
+    const previousButton = document.getElementById('users-previous');
+    const nextButton = document.getElementById('users-next');
+    const filterForm = document.getElementById('user-filters');
+    const searchInput = document.getElementById('users-search');
+    const roleSelect = document.getElementById('users-role-filter');
+    const clearFiltersButton = document.getElementById('users-clear-filters');
+    let currentPage = 1;
+    let activeRole = 'all';
+    let activeSearch = '';
+    let totalPages = 0;
+    let requestSequence = 0;
+    let searchDebounce;
+
+    const loadPage = async (page) => {
+        const requestId = ++requestSequence;
+        loadingEl.hidden = false;
+        errorEl.hidden = true;
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+
+        try {
+            const params = new URLSearchParams({ page: String(page), role: activeRole });
+            if (activeSearch) {
+                params.set('search', activeSearch);
+            }
+
+            const response = await fetch(`/api/users?${params}`);
+            if (!response.ok) {
+                throw new Error(`Failed to load users (${response.status})`);
+            }
+
+            const { metadata, data } = await response.json();
+            if (requestId !== requestSequence) {
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            data.forEach((user) => {
+                const row = document.createElement('tr');
+                [user.displayName, user.username, user.email, user.role].forEach((value) => {
+                    const cell = document.createElement('td');
+                    cell.textContent = value || '-';
+                    row.appendChild(cell);
+                });
+                fragment.appendChild(row);
+            });
+
+            listEl.replaceChildren(fragment);
+            currentPage = metadata.page;
+            totalPages = metadata.totalPages;
+            tableEl.hidden = data.length === 0;
+            emptyEl.hidden = data.length > 0;
+            paginationEl.hidden = false;
+            pageInfoEl.textContent = `Page ${metadata.page} of ${Math.max(metadata.totalPages, 1)} · ${metadata.totalItems} users`;
+            previousButton.disabled = metadata.page <= 1;
+            nextButton.disabled = metadata.page >= metadata.totalPages;
+        } catch (error) {
+            if (requestId === requestSequence) {
+                errorEl.textContent = 'Unable to load users right now. Please try again later.';
+                errorEl.hidden = false;
+            }
+        } finally {
+            if (requestId === requestSequence) {
+                loadingEl.hidden = true;
+            }
+        }
+    };
+
+    const applyFilters = () => {
+        window.clearTimeout(searchDebounce);
+        activeRole = roleSelect.value;
+        activeSearch = searchInput.value.trim();
+        loadPage(1);
+    };
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyFilters();
+    });
+    searchInput.addEventListener('input', () => {
+        window.clearTimeout(searchDebounce);
+        searchDebounce = window.setTimeout(applyFilters, 300);
+    });
+    roleSelect.addEventListener('change', applyFilters);
+    clearFiltersButton.addEventListener('click', () => {
+        searchInput.value = '';
+        roleSelect.value = 'all';
+        applyFilters();
+    });
+    previousButton.addEventListener('click', () => loadPage(currentPage - 1));
+    nextButton.addEventListener('click', () => loadPage(currentPage + 1));
+    loadPage(currentPage);
+};
+
 const hookPasswordVisibility = () => {
     const passwordInput = document.getElementById('password');
     const toggleButton = document.querySelector('.password-toggle');
@@ -114,5 +220,6 @@ const hookPasswordVisibility = () => {
 document.addEventListener('DOMContentLoaded', () => {
     hookTrainsCatalog();
     hookUserBookings();
+    hookUserAdmin();
     hookPasswordVisibility();
 });
