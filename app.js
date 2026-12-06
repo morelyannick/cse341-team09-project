@@ -6,6 +6,7 @@ import pkg from './package.json' with { type: 'json' };
 import globalMiddleware from './src/middleware/global.js';
 import openApiDocument from './src/openapi.js';
 import routes from './src/routes/router.js';
+import swaggerSpecs from './src/swagger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -28,12 +29,14 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 app.use(globalMiddleware);
+
 app.get('/api-docs.json', (req, res) => res.json(openApiDocument));
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, {
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs, {
     swaggerOptions: {
         withCredentials: true
     }
 }));
+
 app.use('/', routes);
 
 // Catch requests that did not match a route.
@@ -46,6 +49,9 @@ app.use((req, res, next) => {
 // Render the appropriate error page.
 app.use((err, req, res, next) => {
     const status = err.status || 500;
+    if (req.path.startsWith('/api/')) {
+        return res.status(status).json({ error: status === 500 ? 'Internal Server Error' : err.message });
+    }
     const template = status === 404 ? '404' : '500';
     const context = {
         title: status === 404 ? 'Page Not Found' : 'Server Error',
