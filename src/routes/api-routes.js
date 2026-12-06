@@ -91,10 +91,26 @@ router.get('/api/trips/:id/schedules', (req, res, next) => {
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: List all bookings
+ *     summary: List bookings paginated by booking date
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
  *     responses:
  *       200:
- *         description: Bookings returned successfully
+ *         description: Paginated bookings returned successfully
+ *       400:
+ *         description: Invalid query parameters
  */
 router.get('/api/bookings', getAllBookings);
 
