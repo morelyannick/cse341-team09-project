@@ -7,11 +7,11 @@ export async function createBooking(booking) {
   return Booking.create(booking);
 }
 
-export async function getAllBookings({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = {}) {
+export async function getAllBookings({ filter = {}, page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = {}) {
   const skip = (page - 1) * limit;
   const [bookings, totalItems] = await Promise.all([
-    Booking.find({}).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-    Booking.countDocuments({})
+    Booking.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Booking.countDocuments(filter)
   ]);
 
   return { bookings, totalItems };

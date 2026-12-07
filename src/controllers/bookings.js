@@ -10,6 +10,10 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function parsePositiveInt(rawValue, fieldName, { min = 1, max = Infinity } = {}) {
   if (Array.isArray(rawValue)) {
     return { error: `${fieldName} must not be repeated` };
@@ -30,7 +34,51 @@ function parsePositiveInt(rawValue, fieldName, { min = 1, max = Infinity } = {})
   return { value: parsed };
 }
 
-function parsePaginationQuery(rawQuery = {}) {
+function parseSingleStringParam(rawValue, fieldName) {
+  if (rawValue === undefined) {
+    return { value: null };
+  }
+  if (Array.isArray(rawValue)) {
+    return { error: `${fieldName} must not be repeated` };
+  }
+  const trimmed = String(rawValue).trim();
+  return { value: trimmed === '' ? null : trimmed };
+}
+
+function parseDateParam(rawValue, fieldName, isEndOfDay) {
+  const stringResult = parseSingleStringParam(rawValue, fieldName);
+  if (stringResult.error || stringResult.value === null) {
+    return { raw: null, date: null, error: stringResult.error };
+  }
+
+  const raw = stringResult.value;
+  const isoDateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+
+  if (isoDateOnlyMatch) {
+    const year = Number(isoDateOnlyMatch[1]);
+    const month = Number(isoDateOnlyMatch[2]);
+    const day = Number(isoDateOnlyMatch[3]);
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      checkDate.getUTCFullYear() !== year ||
+      checkDate.getUTCMonth() !== month - 1 ||
+      checkDate.getUTCDate() !== day
+    ) {
+      return { raw, date: null, error: `${fieldName} must be a valid date` };
+    }
+    const suffix = isEndOfDay ? 'T23:59:59.999Z' : 'T00:00:00.000Z';
+    return { raw, date: new Date(`${raw}${suffix}`) };
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return { raw, date: null, error: `${fieldName} must be a valid date` };
+  }
+
+  return { raw, date: parsed };
+}
+
+function parseQueryParams(rawQuery = {}) {
   const errors = [];
   let page = DEFAULT_PAGE;
   let limit = DEFAULT_LIMIT;
@@ -53,18 +101,81 @@ function parsePaginationQuery(rawQuery = {}) {
     }
   }
 
-  return errors.length > 0 ? { errors } : { pagination: { page, limit } };
+  const ticketClassResult = parseSingleStringParam(rawQuery.ticketClass, 'ticketClass');
+  if (ticketClassResult.error) {
+    errors.push(ticketClassResult.error);
+  }
+
+  const startDateResult = parseDateParam(rawQuery.startDate, 'startDate', false);
+  if (startDateResult.error) {
+    errors.push(startDateResult.error);
+  }
+
+  const endDateResult = parseDateParam(rawQuery.endDate, 'endDate', true);
+  if (endDateResult.error) {
+    errors.push(endDateResult.error);
+  }
+
+  if (startDateResult.date && endDateResult.date && startDateResult.date > endDateResult.date) {
+    errors.push('startDate must not be after endDate');
+  }
+
+  if (errors.length > 0) {
+    return { errors };
+  }
+
+  return {
+    pagination: { page, limit },
+    rawFilters: {
+      ticketClass: ticketClassResult.value,
+      startDate: startDateResult,
+      endDate: endDateResult
+    }
+  };
 }
 
-
 export async function getAllBookings(req, res) {
-  const { errors, pagination } = parsePaginationQuery(req.query);
+  const { errors, pagination, rawFilters } = parseQueryParams(req.query);
   if (errors) {
     return res.status(400).json({ error: 'Invalid query parameters', errors });
   }
 
   const { page, limit } = pagination;
-  const { bookings, totalItems } = await findAllBookings({ page, limit });
+  const mongoFilter = {};
+  let resolvedTicketClass = null;
+
+  if (rawFilters.ticketClass) {
+    const db = getDb();
+    const escaped = escapeRegex(rawFilters.ticketClass);
+    const ticketClassDoc = await db.collection('ticketClasses').findOne({
+      $or: [
+        { class: { $regex: `^${escaped}$`, $options: 'i' } },
+        { name: { $regex: `^${escaped}$`, $options: 'i' } }
+      ]
+    });
+
+    if (!ticketClassDoc) {
+      return res.status(400).json({
+        error: 'Invalid query parameters',
+        errors: ['ticketClass must be a valid ticket class']
+      });
+    }
+
+    resolvedTicketClass = ticketClassDoc.class || ticketClassDoc.name || rawFilters.ticketClass;
+    mongoFilter.ticketClass = { $regex: `^${escapeRegex(resolvedTicketClass)}$`, $options: 'i' };
+  }
+
+  if (rawFilters.startDate.date || rawFilters.endDate.date) {
+    mongoFilter.createdAt = {};
+    if (rawFilters.startDate.date) {
+      mongoFilter.createdAt.$gte = rawFilters.startDate.date;
+    }
+    if (rawFilters.endDate.date) {
+      mongoFilter.createdAt.$lte = rawFilters.endDate.date;
+    }
+  }
+
+  const { bookings, totalItems } = await findAllBookings({ filter: mongoFilter, page, limit });
   const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
 
   return res.status(200).json({
@@ -75,7 +186,12 @@ export async function getAllBookings(req, res) {
       totalItems,
       totalPages,
       hasNextPage: page < totalPages,
-      hasPreviousPage: page > 1
+      hasPreviousPage: page > 1 && totalPages > 0
+    },
+    filters: {
+      ticketClass: resolvedTicketClass,
+      startDate: rawFilters.startDate.raw,
+      endDate: rawFilters.endDate.raw
     }
   });
 }
