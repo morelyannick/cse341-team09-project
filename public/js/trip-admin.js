@@ -1,10 +1,12 @@
 // Trip admin page (Feature Set 5). Loads trips from the API one page at a time,
-// and edits or deletes them through PUT and DELETE /api/trips/:id without
-// reloading the page. Every value from the API is written with textContent.
+// filtered by region, season and a keyword, and edits or deletes them through
+// PUT and DELETE /api/trips/:id without reloading the page. Every value from the
+// API is written with textContent, never innerHTML.
 
 (() => {
     const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const PAGE_SIZE = 10;
+    const SEARCH_DELAY_MS = 300;
 
     const statusEl = document.getElementById('trip-admin-status');
     const listEl = document.getElementById('trip-admin-list');
@@ -20,6 +22,8 @@
     const prevBtn = document.getElementById('trip-admin-prev');
     const nextBtn = document.getElementById('trip-admin-next');
     const pageInfoEl = document.getElementById('trip-admin-page-info');
+    const filtersForm = document.getElementById('trip-admin-filters');
+    const clearBtn = document.getElementById('trip-filter-clear');
 
     let trips = []; // the trips on the current page
     let tripSummaries = []; // id, name and region of every trip, for the editor
@@ -29,6 +33,9 @@
     let pagination = null;
     let currentPage = 1;
     let latestRequest = 0;
+    let filters = { q: '', region: '', season: '' };
+    let lastApplied = {}; // the filters the API reports it used, from its metadata
+    let searchTimer = null;
 
     const setStatus = (message) => {
         statusEl.textContent = message;
@@ -103,13 +110,40 @@
         nextBtn.disabled = !pagination.hasNextPage;
         pagerEl.hidden = totalItems === 0;
 
+        const filtered = Boolean(filters.q || filters.region || filters.season);
         if (totalItems === 0) {
-            setStatus('There are no trips.');
+            setStatus(filtered ? 'No trips match these filters.' : 'There are no trips.');
         } else {
             const first = (page - 1) * pagination.limit + 1;
             const last = first + trips.length - 1;
-            setStatus(`Showing ${first}–${last} of ${totalItems} trips`);
+            setStatus(`Showing ${first}–${last} of ${totalItems} trips${describeFilters()}`);
         }
+    };
+
+    // " matching "gorge" · Kansai · Autumn", built from the filters the API applied.
+    const describeFilters = () => {
+        const parts = [];
+        if (lastApplied.q) {
+            parts.push(`matching "${lastApplied.q}"`);
+        }
+        if (lastApplied.region) {
+            parts.push(capitalize(lastApplied.region));
+        }
+        if (lastApplied.season) {
+            parts.push(capitalize(lastApplied.season));
+        }
+        return parts.length > 0 ? ` · ${parts.join(' · ')}` : '';
+    };
+
+    // Turns the current filters into a query string. Empty filters are left out.
+    const buildQuery = (page) => {
+        const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+        Object.entries(filters).forEach(([name, value]) => {
+            if (value) {
+                params.set(name, value);
+            }
+        });
+        return params.toString();
     };
 
     // Loads one page of trips. Each call gets a number, and only the newest call
@@ -121,12 +155,13 @@
         setStatus('Loading trips…');
 
         try {
-            const result = await requestJson(`/api/trips?page=${page}&limit=${PAGE_SIZE}`);
+            const result = await requestJson(`/api/trips?${buildQuery(page)}`);
             if (requestId !== latestRequest) {
                 return;
             }
             if (!result.ok) {
-                setStatus((result.body && result.body.error) || 'Could not load trips. Please try again.');
+                const reasons = result.body && Array.isArray(result.body.errors) ? result.body.errors.join('; ') : '';
+                setStatus(reasons || (result.body && result.body.error) || 'Could not load trips. Please try again.');
                 return;
             }
 
@@ -136,7 +171,7 @@
                 return;
             }
 
-            ({ trips, pagination } = result.body);
+            ({ trips, pagination, filters: lastApplied } = result.body);
             currentPage = pagination.page;
             renderList();
             renderPager();
@@ -156,6 +191,39 @@
             throw new Error(authProblem(result.status) || 'Could not load trips. Please refresh the page.');
         }
         ({ stations, schedules, trips: tripSummaries } = result.body);
+        fillRegionFilter();
+    };
+
+    // ---------- filters ----------
+
+    // Region choices come from the trips themselves, so a new region shows up
+    // here as soon as a trip uses it.
+    const fillRegionFilter = () => {
+        const select = filtersForm.elements.region;
+        const selected = select.value;
+        const regions = [...new Set(tripSummaries.map((trip) => trip.region))].sort();
+        select.replaceChildren(select.options[0]);
+        regions.forEach((region) => {
+            const option = document.createElement('option');
+            option.value = region;
+            option.textContent = capitalize(region);
+            select.append(option);
+        });
+        select.value = regions.includes(selected) ? selected : '';
+    };
+
+    const readFilters = () => ({
+        q: filtersForm.elements.q.value.trim(),
+        region: filtersForm.elements.region.value,
+        season: filtersForm.elements.season.value
+    });
+
+    // Any filter change starts again at page 1, because page 3 of the old
+    // results may not exist in the new ones.
+    const applyFilters = () => {
+        clearTimeout(searchTimer);
+        filters = readFilters();
+        loadPage(1);
     };
 
     // ---------- editor ----------
@@ -285,6 +353,7 @@
             if (summary) {
                 summary.name = result.body.name;
                 summary.region = result.body.region;
+                fillRegionFilter();
             }
             dialog.close();
             await loadPage(currentPage);
@@ -322,6 +391,22 @@
     document.getElementById('trip-editor-cancel').addEventListener('click', () => dialog.close());
     prevBtn.addEventListener('click', () => loadPage(currentPage - 1));
     nextBtn.addEventListener('click', () => loadPage(currentPage + 1));
+
+    filtersForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyFilters();
+    });
+    filtersForm.elements.region.addEventListener('change', applyFilters);
+    filtersForm.elements.season.addEventListener('change', applyFilters);
+    // Typing waits until the user pauses, so one search runs instead of one per key.
+    filtersForm.elements.q.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyFilters, SEARCH_DELAY_MS);
+    });
+    clearBtn.addEventListener('click', () => {
+        filtersForm.reset();
+        applyFilters();
+    });
 
     const start = async () => {
         try {

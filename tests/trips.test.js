@@ -18,7 +18,7 @@ describe('GET /api/trips', () => {
       hasNextPage: false,
       hasPreviousPage: false
     });
-    expect(response.body.filters).toEqual({ region: null, season: null });
+    expect(response.body.filters).toEqual({ region: null, season: null, q: null });
   });
 
   test('filters trips by region, season, or both', async () => {
@@ -33,7 +33,7 @@ describe('GET /api/trips', () => {
     expect(bySeason.body.trips.map((trip) => trip.id)).toEqual(['coastal-breeze']);
     expect(byBoth.status).toBe(200);
     expect(byBoth.body.trips.map((trip) => trip.id)).toEqual(['romantic-gorge']);
-    expect(byBoth.body.filters).toEqual({ region: 'kansai', season: 'autumn' });
+    expect(byBoth.body.filters).toEqual({ region: 'kansai', season: 'autumn', q: null });
   });
 
   test('rejects repeated region or season filters', async () => {

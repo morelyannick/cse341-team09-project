@@ -82,7 +82,7 @@ describe('GET /api/trips pagination', () => {
     expect(response.status).toBe(200);
     expect(response.body.trips.map((trip) => trip.id)).toEqual(['romantic-gorge']);
     expect(response.body.pagination).toMatchObject({ totalItems: 3, totalPages: 2 });
-    expect(response.body.filters).toEqual({ region: null, season: 'autumn' });
+    expect(response.body.filters).toEqual({ region: null, season: 'autumn', q: null });
   });
 
   test.each([

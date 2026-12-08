@@ -1,8 +1,32 @@
 <%- include('../partials/header') %>
 <section class="trip-admin">
     <h1><%= title %></h1>
-    <p>Edit or delete scenic trips, 10 at a time. Changes are saved through the trips API and the list updates without reloading the page.</p>
+    <p>Search, filter, edit or delete scenic trips, 10 at a time. Changes are saved through the trips API and the list updates without reloading the page.</p>
     <p><a href="/admin/dashboard">&larr; Back to the Admin Dashboard</a></p>
+
+    <form id="trip-admin-filters" class="trip-admin-filters" role="search" aria-label="Filter trips">
+        <label>Search
+            <input type="search" name="q" maxlength="100" placeholder="Trip name or description" autocomplete="off">
+        </label>
+        <label>Region
+            <select name="region">
+                <option value="">All regions</option>
+            </select>
+        </label>
+        <label>Season
+            <select name="season">
+                <option value="">All seasons</option>
+                <option value="spring">Spring</option>
+                <option value="summer">Summer</option>
+                <option value="autumn">Autumn</option>
+                <option value="winter">Winter</option>
+            </select>
+        </label>
+        <div class="trip-admin-filter-buttons">
+            <button type="submit">Search</button>
+            <button type="button" id="trip-filter-clear">Clear</button>
+        </div>
+    </form>
 
     <p id="trip-admin-status" class="trip-admin-status" role="status" aria-live="polite">Loading trips…</p>
     <ul id="trip-admin-list" class="trip-admin-list"></ul>
