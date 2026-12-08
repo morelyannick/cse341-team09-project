@@ -20,3 +20,7 @@ export async function getAllBookings({ filter = {}, page = DEFAULT_PAGE, limit =
 export async function getBookingById(id) {
   return Booking.findOne({ id }).lean();
 }
+
+export async function countBookingsForTrip(tripId) {
+  return Booking.countDocuments({ tripId });
+}
