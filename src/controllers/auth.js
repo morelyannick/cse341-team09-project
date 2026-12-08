@@ -1,103 +1,130 @@
-import { promisify } from 'node:util';
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { getDb } from '../db/connect.js';
-import { createSession, dashboardPathFor, destroySession } from '../includes/auth.js';
+import { createUser, findUserByEmail, findUserByUsername, verifyPassword } from '../models/users.js';
 
-const scrypt = promisify(scryptCallback);
-
-const hashPassword = async (password) => {
-    const salt = randomBytes(16).toString('hex');
-    const derivedKey = await scrypt(password, salt, 64);
-    return `${salt}:${derivedKey.toString('hex')}`;
+export const registerPage = (req, res) => {
+    return res.render('auth/register', { title: 'Register', error: null });
 };
 
-const verifyPassword = async (password, passwordHash) => {
-    const [salt, storedKey] = passwordHash.split(':');
-    const derivedKey = await scrypt(password, salt, 64);
-    const storedBuffer = Buffer.from(storedKey, 'hex');
-    return storedBuffer.length === derivedKey.length && timingSafeEqual(storedBuffer, derivedKey);
-};
+export const processRegister = async (req, res) => {
+    try {
+        const { name, username, email, password } = req.body;
 
-const loginPage = (req, res) => {
-    if (req.user) {
-        return res.redirect(dashboardPathFor(req.user));
+        if (!name || !username || !email || !password) {
+            return res.status(400).render('auth/register', {
+                title: 'Register',
+                error: 'All fields (name, username, email, password) are required.'
+            });
+        }
+
+        const existingEmail = await findUserByEmail(email);
+        if (existingEmail) {
+            return res.status(400).render('auth/register', {
+                title: 'Register',
+                error: 'An account with this email already exists.'
+            });
+        }
+
+        const existingUsername = await findUserByUsername(username);
+        if (existingUsername) {
+            return res.status(400).render('auth/register', {
+                title: 'Register',
+                error: 'An account with this username already exists.'
+            });
+        }
+
+        const user = await createUser({
+            name,
+            username,
+            email,
+            password,
+            roleName: 'customer'
+        });
+
+        req.session.user = {
+            id: user._id.toString(),
+            name: user.name,
+            username: user.username,
+            email: user.email,
+            role: 'customer'
+        };
+
+        return res.redirect('/');
+    } catch (error) {
+        console.error('Registration error:', error);
+        return res.status(500).render('auth/register', {
+            title: 'Register',
+            error: 'Registration failed due to an unexpected error.'
+        });
     }
-    return res.render('auth/login', { title: 'Login', error: null, email: '' });
 };
 
-const registerPage = (req, res) => {
-    if (req.user) {
-        return res.redirect(dashboardPathFor(req.user));
+export const loginPage = (req, res) => {
+    return res.render('auth/login', { title: 'Login', error: null });
+};
+
+export const processLogin = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !password) {
+            return res.status(400).render('auth/login', {
+                title: 'Login',
+                error: 'Email and password are required.'
+            });
+        }
+
+        const user = await findUserByEmail(email);
+        if (!user) {
+            return res.status(401).render('auth/login', {
+                title: 'Login',
+                error: 'Invalid email or password.'
+            });
+        }
+
+        const matches = await verifyPassword(password, user.passwordHash);
+        if (!matches) {
+            return res.status(401).render('auth/login', {
+                title: 'Login',
+                error: 'Invalid email or password.'
+            });
+        }
+
+        const roleName = user.role ? user.role.name : 'customer';
+
+        req.session.user = {
+            id: user._id.toString(),
+            name: user.name,
+            username: user.username,
+            email: user.email,
+            role: roleName
+        };
+
+        if (roleName === 'admin') {
+            return res.redirect('/admin/dashboard');
+        }
+
+        return res.redirect('/');
+    } catch (error) {
+        console.error('Login error:', error);
+        return res.status(500).render('auth/login', {
+            title: 'Login',
+            error: 'Login failed due to an unexpected server error.'
+        });
     }
-    return res.render('auth/register', {
-        title: 'Register',
-        error: null,
-        form: { displayName: '', email: '' }
+};
+
+export const logout = (req, res) => {
+    if (req.session) {
+        req.session.destroy(() => {
+            res.redirect('/');
+        });
+    } else {
+        res.redirect('/');
+    }
+};
+
+export const adminDashboardPage = (req, res) => {
+    return res.render('admin/dashboard', {
+        title: 'Admin Dashboard',
+        user: req.user
     });
 };
-
-const register = async (req, res) => {
-    const displayName = typeof req.body.displayName === 'string' ? req.body.displayName.trim() : '';
-    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const password = typeof req.body.password === 'string' ? req.body.password : '';
-
-    if (!displayName || displayName.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        || password.length < 8) {
-        return res.status(400).render('auth/register', {
-            title: 'Register',
-            error: 'Enter a display name, valid email, and password with at least 8 characters.',
-            form: { displayName, email }
-        });
-    }
-
-    const users = getDb().collection('users');
-    await users.createIndex({ email: 1 }, { unique: true });
-
-    let result;
-    try {
-        result = await users.insertOne({
-            displayName,
-            email,
-            passwordHash: await hashPassword(password),
-            role: 'user',
-            createdAt: new Date()
-        });
-    } catch (error) {
-        if (error.code !== 11000) {
-            throw error;
-        }
-        return res.status(409).render('auth/register', {
-            title: 'Register',
-            error: 'An account with that email already exists.',
-            form: { displayName, email }
-        });
-    }
-
-    const user = await users.findOne({ _id: result.insertedId });
-    await createSession(user._id, res);
-    return res.redirect(dashboardPathFor(user));
-};
-
-const login = async (req, res) => {
-    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const password = typeof req.body.password === 'string' ? req.body.password : '';
-    const user = await getDb().collection('users').findOne({ email });
-
-    if (!user || !await verifyPassword(password, user.passwordHash)) {
-        return res.status(401).render('auth/login', {
-            title: 'Login',
-            error: 'Invalid email or password.',
-            email
-        });
-    }
-
-    await createSession(user._id, res);
-    return res.redirect(dashboardPathFor(user));
-};
-
-const logout = async (req, res) => {
-    await destroySession(req, res);
-    return res.redirect('/');
-};
-
-export { login, loginPage, logout, register, registerPage };
