@@ -2,12 +2,15 @@ import railTripsRouter from './trips.js';
 import apiRoutes from './api-routes.js';
 import { trainsPage } from './trains.js';
 import { Router } from 'express';
-import { homePage, aboutPage, testErrorPage } from './index.js';
+import apiRoutes from './api-routes.js';
+import ejsRoutes from './ejs-routes.js';
+import authRouter from './auth.js';
+import dashboardRouter from './dashboard.js';
 
 const router = Router();
 
-// Home page
-router.get('/', homePage);
+router.use(apiRoutes);
+router.use(ejsRoutes);
 
 // About page
 router.get('/about', aboutPage);
