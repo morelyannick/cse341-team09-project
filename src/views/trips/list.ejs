@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <h1><%- title %></h1>
 
-<div id="filters" data-selected-region="<%= query.region || 'all' %>" data-selected-season="<%= query.season || 'all' %>">
+<div id="filters" data-selected-region="<%= query?.region || 'all' %>" data-selected-season="<%= query?.season || 'all' %>">
     Search by Region:
     <select id="region-filter">
         <option value="all">All Regions</option>
@@ -13,10 +13,17 @@
     </select>
 </div>
 
-<p id="trips-loading" role="status">Loading trips…</p>
+<p id="trips-loading" role="status">Loading trips...</p>
 <p id="trips-error" role="alert" hidden></p>
 <p id="trips-empty" hidden>No trips match your selected filters.</p>
+
 <div id="trips-grid" class="routes-grid"></div>
+
+<nav id="trips-pagination" aria-label="Trip pages" hidden>
+    <button id="trips-previous" type="button" disabled>Previous</button>
+    <span id="trips-page-info" aria-live="polite"></span>
+    <button id="trips-next" type="button" disabled>Next</button>
+</nav>
 
 <script src="/js/trips.js" defer></script>
 <%- include('../partials/footer') %>
