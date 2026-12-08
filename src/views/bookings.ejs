@@ -1,26 +1,60 @@
 <%- include('partials/header') %>
 
 <section class="bookings-admin">
-    <h1><%= title %></h1>
-    <p id="bookings-loading" role="status">Loading bookings…</p>
-    <p id="bookings-error" role="alert" hidden></p>
-    <p id="bookings-empty" hidden>No bookings have been made yet.</p>
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>Reference</th>
-                    <th>Trip</th>
-                    <th>Schedule</th>
-                    <th>Day</th>
-                    <th>Ticket class</th>
-                    <th>Passengers</th>
-                    <th>Booked on</th>
-                </tr>
-            </thead>
-            <tbody id="bookings-table-body"></tbody>
-        </table>
+  <h1><%= title %></h1>
+
+  <form id="bookings-filter-form" class="bookings-filters" aria-label="Filter bookings">
+    <div class="filter-field">
+      <label for="filter-ticket-class">Ticket class</label>
+      <select id="filter-ticket-class" name="ticketClass">
+        <option value="">All ticket classes</option>
+        <option value="standard">Standard</option>
+        <option value="first">First Class</option>
+        <option value="panoramic">Panoramic</option>
+        <option value="sleeper">Sleeper</option>
+      </select>
     </div>
+
+    <div class="filter-field">
+      <label for="filter-start-date">Start date</label>
+      <input type="date" id="filter-start-date" name="startDate" />
+    </div>
+
+    <div class="filter-field">
+      <label for="filter-end-date">End date</label>
+      <input type="date" id="filter-end-date" name="endDate" />
+    </div>
+
+    <div class="filter-actions">
+      <button type="submit" id="bookings-filter-apply-btn">Apply filters</button>
+      <button type="button" id="bookings-filter-reset-btn">Clear filters</button>
+    </div>
+  </form>
+
+  <p id="bookings-loading" role="status">Loading bookings…</p>
+  <p id="bookings-error" role="alert" hidden></p>
+  <p id="bookings-empty" hidden>No bookings have been made yet.</p>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <th>Trip</th>
+          <th>Schedule</th>
+          <th>Day</th>
+          <th>Ticket class</th>
+          <th>Passengers</th>
+          <th>Booked on</th>
+        </tr>
+      </thead>
+      <tbody id="bookings-table-body"></tbody>
+    </table>
+  </div>
+  <nav id="bookings-pagination" aria-label="Bookings pagination" hidden>
+    <button type="button" id="bookings-prev-btn">Previous</button>
+    <span id="bookings-page-info"></span>
+    <button type="button" id="bookings-next-btn">Next</button>
+  </nav>
 </section>
 
 <script src="/js/bookings.js" defer></script>
