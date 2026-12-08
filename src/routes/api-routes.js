@@ -1,8 +1,12 @@
 import { Router } from 'express';
 import { getAllBookings } from '../controllers/bookings.js';
-import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import {
+  getSchedulesForTrip,
+  getSchedulesForTripAndMonth
+} from '../controllers/schedules.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllTrains } from '../controllers/trains.js';
+import { getAllStations, getStationById } from '../controllers/stations.js';
 import swaggerSpecs from '../swagger.js';
 
 const router = Router();
@@ -108,6 +112,43 @@ router.get('/api/bookings', getAllBookings);
  *         description: Trains returned successfully
  */
 router.get('/api/trains', getAllTrains);
+
+/**
+ * @openapi
+ * /api/stations:
+ *   get:
+ *     summary: List all stations
+ *     parameters:
+ *       - in: query
+ *         name: region
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Stations returned successfully
+ *       400:
+ *         description: Invalid filter
+ */
+router.get('/api/stations', getAllStations);
+
+/**
+ * @openapi
+ * /api/stations/{id}:
+ *   get:
+ *     summary: Get a station by ID
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Station returned successfully
+ *       404:
+ *         description: Station not found
+ */
+router.get('/api/stations/:id', getStationById);
 
 router.get('/api/openapi.json', (req, res) => res.json(swaggerSpecs));
 
