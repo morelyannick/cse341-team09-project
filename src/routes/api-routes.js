@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { getAllBookings } from '../controllers/bookings.js';
-import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
+import {
+  getAllSchedules,
+  getScheduleById,
+  getSchedulesForTrip,
+  getSchedulesForTripAndMonth
+} from '../controllers/schedules.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllTrains } from '../controllers/trains.js';
 import { getAllTicketClasses, getTicketClassesForDay } from '../controllers/ticket-classes.js';
@@ -102,30 +107,62 @@ router.get('/api/trips', getAllTrips);
 router.get('/api/trips/:id', getTripById);
 
 /**
-- @openapi
-- /api/trips/{id}/schedules:
--   get:
--     summary: Get schedules for a trip, optionally filtered by operating month
--     parameters:
--       - in: path
--         name: id
--         required: true
--         schema:
--           type: string
--       - in: query
--         name: month
--         required: false
--         schema:
--           type: integer
--           minimum: 1
--           maximum: 12
--     responses:
--       200:
--         description: Schedules returned successfully
--       400:
--         description: Invalid month
--       404:
--         description: Trip not found
+ * @openapi
+ * /api/schedules:
+ *   get:
+ *     summary: List all train schedules
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ */
+router.get('/api/schedules', getAllSchedules);
+
+/**
+ * @openapi
+ * /api/schedules/{id}:
+ *   get:
+ *     summary: Get a schedule by ID
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Schedule returned successfully
+ *       400:
+ *         description: Invalid schedule ID
+ *       404:
+ *         description: Schedule not found
+ */
+router.get('/api/schedules/:id', getScheduleById);
+
+/**
+ * @openapi
+ * /api/trips/{id}/schedules:
+ *   get:
+ *     summary: Get schedules for a trip, optionally filtered by operating month
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 12
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ *       400:
+ *         description: Invalid month
+ *       404:
+ *         description: Trip not found
  */
 router.get('/api/trips/:id/schedules', (req, res, next) => {
   if (req.query.month !== undefined) {
