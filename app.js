@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import session from 'express-session';
 import pkg from './package.json' with { type: 'json' };
 import swaggerUi from 'swagger-ui-express';
+import pkg from './package.json' with { type: 'json' };
 import globalMiddleware from './src/middleware/global.js';
 import { loadSessionUser } from './src/middleware/auth.js';
 import routes from './src/routes/router.js';
@@ -46,7 +47,14 @@ app.use(
 app.use(loadSessionUser);
 
 app.use(globalMiddleware);
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
+
+app.get('/api-docs.json', (req, res) => res.json(openApiDocument));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs, {
+    swaggerOptions: {
+        withCredentials: true
+    }
+}));
+
 app.use('/', routes);
 
 // Catch requests that did not match a route.

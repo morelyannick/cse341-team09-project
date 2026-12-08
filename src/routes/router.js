@@ -56,4 +56,7 @@ router.get('/logout', logout);
 // Protected admin dashboard
 router.get('/admin/dashboard', requirePageRole('admin'), adminDashboardPage);
 
+router.use(authRouter);
+router.use(dashboardRouter);
+
 export default router;
