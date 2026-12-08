@@ -1,4 +1,4 @@
-import Trip from './schemas/trips.js';
+﻿import Trip from './schemas/trips.js';
 
 export async function getTripById(id) {
   return Trip.findOne({ id }).lean();
@@ -7,6 +7,7 @@ export async function getTripById(id) {
 export async function getAllTrips({
   region,
   season,
+  search,
   page,
   limit
 } = {}) {
@@ -15,14 +16,23 @@ export async function getAllTrips({
   if (region) {
     filters.region = region;
   }
+
   if (season) {
     filters.bestSeason = season;
+  }
+
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filters.$or = [
+      { name: { $regex: escapedSearch, $options: 'i' } },
+      { description: { $regex: escapedSearch, $options: 'i' } }
+    ];
   }
 
   // Preserve the existing array response for callers
   // that do not request pagination.
   if (page === undefined && limit === undefined) {
-    return Trip.find(filters).lean();
+    return Trip.find(filters).sort({ id: 1 }).lean();
   }
 
   const currentPage = page ?? 1;
