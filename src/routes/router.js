@@ -8,7 +8,6 @@ const router = Router();
 
 router.use(apiRoutes);
 router.use(ejsRoutes);
-
 router.use(authRouter);
 router.use(dashboardRouter);
 
