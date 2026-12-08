@@ -55,6 +55,13 @@ describe('Trip admin page access', () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain('id="trip-admin-list"');
     expect(response.text).toContain('/js/trip-admin.js');
+    expect(response.text).toContain('id="trip-admin-pagination"');
+  });
+
+  test('redirects /trips-admin to the trip admin page', async () => {
+    const response = await request(app).get('/trips-admin');
+    expect(response.status).toBe(301);
+    expect(response.headers.location).toBe('/admin/trips');
   });
 
   test('admin dashboard links to the trip admin page', async () => {
@@ -189,11 +196,19 @@ describe('GET /api/admin/trip-options', () => {
     expect(response.body.stations).toHaveLength(12);
     expect(response.body.stations[0]).not.toHaveProperty('_id');
     expect(response.body.schedules).toHaveLength(14);
+    expect(response.body.trips).toHaveLength(6);
+    expect(response.body.trips[0]).toEqual({
+      id: 'alpine-panorama',
+      name: 'Alpine Panorama Express',
+      region: 'central'
+    });
   });
 
   test('documents the admin routes in Swagger', async () => {
     const spec = (await request(app).get('/api/openapi.json')).body;
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('get');
+    const listParams = spec.paths['/api/trips'].get.parameters.map((param) => param.name);
+    expect(listParams).toEqual(expect.arrayContaining(['page', 'limit']));
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('put');
     expect(spec.paths['/api/trips/{id}']).toHaveProperty('delete');
     expect(spec.paths).toHaveProperty('/api/admin/trip-options');

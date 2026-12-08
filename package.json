@@ -10,6 +10,7 @@
 	},
 	"scripts": {
 		"db:import": "node --env-file-if-exists=.env --env-file=.env.example src/db/import.js",
+		"db:demo-trips": "node --env-file-if-exists=.env --env-file=.env.example src/db/demo-trips.js",
 		"db:make-admin": "node --env-file-if-exists=.env --env-file=.env.example src/db/make-admin.js",
 		"dev": "nodemon --exec \"node --env-file-if-exists=.env --env-file=.env.example\" server.js",
 		"reset": "node restore.js 3000 3001",
