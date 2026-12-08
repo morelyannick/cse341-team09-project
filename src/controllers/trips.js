@@ -2,6 +2,7 @@ import {
   getTripById as findTripById,
   findTrips,
   getTripSummaries,
+  createTrip as saveNewTrip,
   updateTrip as saveTripChanges,
   deleteTrip as removeTrip,
   getStationOptions
@@ -296,4 +297,53 @@ export async function getTripAdminOptions(req, res) {
 // EJS page. The trip list is loaded by public/js/trip-admin.js from the API.
 export function tripAdminPage(req, res) {
   return res.render('admin/trips', { title: 'Trip Administration' });
+}
+
+// ---------- Create a trip (W06) ----------
+
+// Trip ids appear in URLs, so they are limited to lowercase letters, numbers and hyphens.
+const TRIP_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Creates a trip (admin only). Uses the same rules as editing a trip, plus a
+// required, unique id. New trips start with no schedules.
+export async function createTrip(req, res) {
+  const body = req.body ?? {};
+  const { errors, changes } = validateTripUpdate(body);
+
+  const id = typeof body.id === 'string' ? body.id.trim() : '';
+  if (!TRIP_ID_PATTERN.test(id) || id.length > 60) {
+    errors.unshift('id is required: lowercase letters, numbers and hyphens, at most 60 characters');
+  }
+  if (body.scheduleIds !== undefined) {
+    errors.push('scheduleIds cannot be set when creating a trip; add schedules by editing the trip');
+  }
+  if (errors.length > 0) {
+    return res.status(400).json({ error: 'Invalid trip data', errors });
+  }
+
+  try {
+    if (await findTripById(id)) {
+      return res.status(409).json({ error: `A trip with id "${id}" already exists` });
+    }
+
+    const stationIds = new Set((await getStationOptions()).map((station) => station.id));
+    for (const field of ['startStation', 'endStation']) {
+      if (!stationIds.has(changes[field])) {
+        errors.push(`${field} "${changes[field]}" does not match an existing station`);
+      }
+    }
+    if (errors.length > 0) {
+      return res.status(400).json({ error: 'Invalid trip data', errors });
+    }
+
+    const created = await saveNewTrip({ id, ...changes });
+    return res.status(201).json(created);
+  } catch (error) {
+    // Two requests creating the same id at once: the unique index rejects the second.
+    if (error.code === 11000) {
+      return res.status(409).json({ error: `A trip with id "${id}" already exists` });
+    }
+    console.error('Error creating trip:', error);
+    return res.status(500).json({ error: 'Failed to create trip' });
+  }
 }
