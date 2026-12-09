@@ -1,5 +1,7 @@
 import { Router } from 'express';
-import { getAllBookings } from '../controllers/bookings.js';
+import { getAllBookings, getBookingById } from '../controllers/bookings.js';
+import { userBookingsApi } from '../controllers/dashboard.js';
+import { requireApiAuth, requireAuth } from '../includes/auth.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllTrains } from '../controllers/trains.js';
@@ -91,12 +93,40 @@ router.get('/api/trips/:id/schedules', (req, res, next) => {
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: List all bookings
+ *     summary: List bookings available to the signed-in user
+ *     description: Administrators receive all bookings; standard users receive their own bookings.
  *     responses:
  *       200:
- *         description: Bookings returned successfully
+ *         description: Bookings returned successfully.
+ *       401:
+ *         description: Authentication is required.
  */
-router.get('/api/bookings', getAllBookings);
+router.get('/api/bookings/me', requireAuth, userBookingsApi);
+router.get('/api/bookings', requireApiAuth, getAllBookings);
+
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   get:
+ *     summary: Retrieve a booking by ID
+ *     description: Administrators may retrieve any booking; standard users may retrieve only their own.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Booking returned successfully.
+ *       401:
+ *         description: Authentication is required.
+ *       403:
+ *         description: The booking belongs to another user.
+ *       404:
+ *         description: Booking not found.
+ */
+router.get('/api/bookings/:id', requireApiAuth, getBookingById);
 
 /**
  * @openapi

@@ -45,6 +45,14 @@ const requireAuth = (req, res, next) => {
     return next();
 };
 
+const requireApiAuth = (req, res, next) => {
+    if (!req.user) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    return next();
+};
+
 const requireAdmin = (req, res, next) => {
     if (!req.user) {
         return res.redirect('/login');
@@ -58,4 +66,4 @@ const requireAdmin = (req, res, next) => {
 
 const dashboardPathFor = (user) => user.role === 'admin' ? '/admin/dashboard' : '/dashboard';
 
-export { createSession, dashboardPathFor, destroySession, requireAdmin, requireAuth };
+export { createSession, dashboardPathFor, destroySession, requireAdmin, requireApiAuth, requireAuth };

@@ -55,7 +55,19 @@ describe('Trip schedules API', () => {
 
 describe('Bookings', () => {
   test('creates a booking, exposes it through the API, and renders its confirmation', async () => {
-    const bookingResponse = await request(app)
+    const agent = request.agent(app);
+    const registration = await agent
+      .post('/register')
+      .type('form')
+      .send({
+        displayName: 'Aiko Tanaka',
+        email: 'aiko@example.com',
+        password: 'valid-password-123'
+      });
+
+    expect(registration.status).toBe(302);
+
+    const bookingResponse = await agent
       .post('/trips/book')
       .type('form')
       .send({
@@ -70,7 +82,7 @@ describe('Bookings', () => {
       });
 
     expect(bookingResponse.status).toBe(302);
-    const bookingsResponse = await request(app).get('/api/bookings');
+    const bookingsResponse = await agent.get('/api/bookings');
     const booking = bookingsResponse.body.bookings[0];
     expect(bookingsResponse.status).toBe(200);
     expect(booking).toMatchObject({
@@ -95,6 +107,8 @@ describe('Bookings', () => {
     expect(page.text).toContain('/js/bookings.js');
     expect(spec.status).toBe(200);
     expect(spec.body.paths).toHaveProperty('/api/trips/{id}/schedules');
+    expect(spec.body.paths).toHaveProperty('/api/bookings');
+    expect(spec.body.paths).toHaveProperty('/api/bookings/{id}');
     expect(docs.status).toBe(200);
     expect(docs.text).toContain('Swagger UI');
   });

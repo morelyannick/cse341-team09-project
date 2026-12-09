@@ -10,6 +10,8 @@ describe('Swagger API documentation', () => {
     expect(response.body.openapi).toBe('3.0.3');
     expect(response.body.paths).toHaveProperty('/api/trains');
     expect(response.body.paths).toHaveProperty('/api/bookings/me');
+    expect(response.body.paths).toHaveProperty('/api/bookings');
+    expect(response.body.paths).toHaveProperty('/api/bookings/{id}');
     expect(response.body.paths).toHaveProperty('/api/users');
     expect(response.body.paths['/api/users'].get.parameters.map((parameter) => parameter.name))
       .toEqual(['page', 'role', 'search']);

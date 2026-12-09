@@ -3,8 +3,26 @@ import { generateBookingCode } from '../includes/helpers.js';
 import { createBooking as saveBooking, getAllBookings as findAllBookings, getBookingById as findBookingById } from '../models/bookings.js';
 
 export async function getAllBookings(req, res) {
-  const bookings = await findAllBookings();
+  const filter = req.user.role === 'admin'
+    ? {}
+    : { 'passengers.email': { $regex: `^${req.user.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } };
+  const bookings = await findAllBookings(filter);
   return res.status(200).json({ bookings });
+}
+
+export async function getBookingById(req, res) {
+  const booking = await findBookingById(req.params.id);
+  if (!booking) {
+    return res.status(404).json({ error: 'Booking not found' });
+  }
+
+  if (req.user.role !== 'admin' && !booking.passengers.some(
+    (passenger) => passenger.email.toLowerCase() === req.user.email.toLowerCase()
+  )) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  return res.status(200).json({ booking });
 }
 
 export async function bookingPage(req, res) {

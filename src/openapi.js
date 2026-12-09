@@ -68,6 +68,69 @@ const openApiDocument = {
                 }
             }
         },
+        '/api/bookings': {
+            get: {
+                tags: ['Bookings'],
+                summary: 'List bookings available to the signed-in user',
+                description: 'Administrators receive all bookings. Standard users receive bookings containing a passenger with their account email.',
+                operationId: 'listBookings',
+                security: [{ sessionCookie: [] }],
+                responses: {
+                    200: {
+                        description: 'Bookings retrieved successfully.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    required: ['bookings'],
+                                    properties: {
+                                        bookings: {
+                                            type: 'array',
+                                            items: { $ref: '#/components/schemas/Booking' }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    401: { description: 'Authentication is required.' }
+                }
+            }
+        },
+        '/api/bookings/{id}': {
+            get: {
+                tags: ['Bookings'],
+                summary: 'Retrieve a booking by ID',
+                description: 'Administrators may retrieve any booking; standard users may retrieve only their own.',
+                operationId: 'getBookingById',
+                security: [{ sessionCookie: [] }],
+                parameters: [{
+                    name: 'id',
+                    in: 'path',
+                    required: true,
+                    schema: { type: 'string' }
+                }],
+                responses: {
+                    200: {
+                        description: 'Booking retrieved successfully.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    required: ['booking'],
+                                    properties: {
+                                        booking: { $ref: '#/components/schemas/Booking' }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    401: { description: 'Authentication is required.' },
+                    403: { description: 'The booking belongs to another user.' },
+                    404: { description: 'Booking not found.' }
+                }
+            }
+        },
         '/api/users': {
             get: {
                 tags: ['Users'],
