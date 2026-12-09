@@ -184,3 +184,23 @@
         padding: calc(var(--space-sm) / 2) var(--space-md);
     }
 }
+
+
+.user-action-button {
+    margin-right: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--clr-border);
+    border-radius: var(--radius-md);
+    background: var(--clr-surface);
+    color: var(--clr-primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.user-action-button:hover {
+    background: var(--clr-border);
+}
+
+.user-delete-button {
+    color: #a00000;
+}

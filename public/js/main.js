@@ -256,11 +256,79 @@ const hookUserAdmin = () => {
             const fragment = document.createDocumentFragment();
             data.forEach((user) => {
                 const row = document.createElement('tr');
+
                 [user.displayName, user.username, user.email, user.role].forEach((value) => {
                     const cell = document.createElement('td');
                     cell.textContent = value || '-';
                     row.appendChild(cell);
                 });
+
+                const actionCell = document.createElement('td');
+
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.textContent = 'Edit';
+                editButton.className = 'user-action-button';
+
+                editButton.addEventListener('click', async () => {
+                    const displayName = window.prompt('Enter the new display name:', user.displayName || '');
+                    if (displayName === null) return;
+
+                    const email = window.prompt('Enter the new email address:', user.email || '');
+                    if (email === null) return;
+
+                    try {
+                        const response = await fetch(`/api/users/${encodeURIComponent(user._id)}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ displayName, email })
+                        });
+
+                        const result = await response.json();
+                        if (!response.ok) {
+                            throw new Error(result.error || 'Unable to update user.');
+                        }
+
+                        errorEl.hidden = true;
+                        errorEl.textContent = '';
+                        await loadPage(currentPage);
+                    } catch (error) {
+                        errorEl.textContent = error.message;
+                        errorEl.hidden = false;
+                    }
+                });
+
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.textContent = 'Delete';
+                deleteButton.className = 'user-action-button user-delete-button';
+
+                deleteButton.addEventListener('click', async () => {
+                    if (!window.confirm(`Are you sure you want to delete ${user.displayName || 'this user'}?`)) {
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(`/api/users/${encodeURIComponent(user._id)}`, {
+                            method: 'DELETE'
+                        });
+
+                        const result = await response.json();
+                        if (!response.ok) {
+                            throw new Error(result.error || 'Unable to delete user.');
+                        }
+
+                        errorEl.hidden = true;
+                        errorEl.textContent = '';
+                        await loadPage(currentPage);
+                    } catch (error) {
+                        errorEl.textContent = error.message;
+                        errorEl.hidden = false;
+                    }
+                });
+
+                actionCell.append(editButton, deleteButton);
+                row.appendChild(actionCell);
                 fragment.appendChild(row);
             });
 
