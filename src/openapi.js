@@ -150,6 +150,153 @@ const openApiDocument = {
                     403: { description: 'The signed-in user is not an administrator.' }
                 }
             }
+        },
+        '/api/users/{id}': {
+            parameters: [
+                {
+                    name: 'id',
+                    in: 'path',
+                    required: true,
+                    description: 'MongoDB ID of the user.',
+                    schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' }
+                }
+            ],
+            patch: {
+                tags: ['Users'],
+                summary: 'Update a user account',
+                description: 'Administrators may update any user. Other authenticated users may update only their own account. Account roles cannot be changed through this endpoint.',
+                operationId: 'updateUser',
+                security: [{ sessionCookie: [] }],
+                requestBody: {
+                    required: true,
+                    content: {
+                        'application/json': {
+                            schema: {
+                                type: 'object',
+                                minProperties: 1,
+                                additionalProperties: false,
+                                properties: {
+                                    displayName: {
+                                        type: 'string',
+                                        minLength: 1,
+                                        maxLength: 100
+                                    },
+                                    email: {
+                                        type: 'string',
+                                        format: 'email',
+                                        maxLength: 254
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                responses: {
+                    200: {
+                        description: 'User updated successfully.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: {
+                                        message: { type: 'string' },
+                                        user: { $ref: '#/components/schemas/User' }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    302: { description: 'Redirected to login when not authenticated.' },
+                    400: {
+                        description: 'Invalid user ID, request body, or update fields.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    403: {
+                        description: 'The signed-in user is not permitted to update this account.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    404: {
+                        description: 'The requested user does not exist.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    409: {
+                        description: 'The email address is already in use.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    }
+                }
+            },
+            delete: {
+                tags: ['Users'],
+                summary: 'Delete a user account',
+                description: 'Administrators may delete other user accounts. Users may delete their own accounts. Administrators cannot delete themselves or the last administrator account.',
+                operationId: 'deleteUser',
+                security: [{ sessionCookie: [] }],
+                responses: {
+                    200: {
+                        description: 'User deleted successfully.',
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: {
+                                        message: { type: 'string' },
+                                        loggedOut: { type: 'boolean' }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    302: { description: 'Redirected to login when not authenticated.' },
+                    400: {
+                        description: 'The supplied user ID is invalid.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    403: {
+                        description: 'The signed-in user is not permitted to delete this account.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    404: {
+                        description: 'The requested user does not exist.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    },
+                    409: {
+                        description: 'An administrator cannot delete their own account or the last administrator account.',
+                        content: {
+                            'application/json': {
+                                schema: { $ref: '#/components/schemas/Error' }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     components: {
