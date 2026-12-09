@@ -1,5 +1,6 @@
 import { getDb } from '../db/connect.js';
 import { dashboardPathFor } from '../includes/auth.js';
+import { ObjectId } from 'mongodb';
 
 
 const userDashboard = (req, res) => {
@@ -90,9 +91,48 @@ const userAdminApi = async (req, res, next) => {
     }
 };
 
+const userAdminApiById = async (req, res, next) => {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+        return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+
+    try {
+        const user = await getDb().collection('users').findOne(
+            { _id: new ObjectId(id) },
+            {
+                projection: {
+                    displayName: 1,
+                    username: 1,
+                    email: 1,
+                    role: 1,
+                    createdAt: 1
+                }
+            }
+        );
+
+        if (!user) {
+            return res.status(404).json({ error: 'User not found.' });
+        }
+
+        return res.json({ data: user });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 
 const bookingAdminPage = (req, res) => res.render('dashboard/booking-admin', { title: 'Booking Admin' });
 const userAdminPage = (req, res) => res.render('dashboard/user-admin', { title: 'User Admin' });
 
 
-export { adminDashboard, bookingAdminPage, userAdminApi, userAdminPage, userBookingsApi, userDashboard };
+export {
+    adminDashboard,
+    bookingAdminPage,
+    userAdminApi,
+    userAdminApiById,
+    userAdminPage,
+    userBookingsApi,
+    userDashboard
+};
