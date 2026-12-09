@@ -75,6 +75,29 @@ const openApiDocument = {
                 description: 'Administrators receive all bookings. Standard users receive bookings containing a passenger with their account email.',
                 operationId: 'listBookings',
                 security: [{ sessionCookie: [] }],
+                parameters: [
+                    {
+                        name: 'page',
+                        in: 'query',
+                        description: 'One-based page number. Each page contains up to 10 bookings.',
+                        required: false,
+                        schema: { type: 'integer', minimum: 1, default: 1 }
+                    },
+                    {
+                        name: 'ticketClass',
+                        in: 'query',
+                        description: 'Filter bookings by ticket class.',
+                        required: false,
+                        schema: { type: 'string' }
+                    },
+                    {
+                        name: 'date',
+                        in: 'query',
+                        description: 'Filter by booking creation date in UTC (YYYY-MM-DD).',
+                        required: false,
+                        schema: { type: 'string', format: 'date' }
+                    }
+                ],
                 responses: {
                     200: {
                         description: 'Bookings retrieved successfully.',
@@ -82,8 +105,24 @@ const openApiDocument = {
                             'application/json': {
                                 schema: {
                                     type: 'object',
-                                    required: ['bookings'],
+                                    required: ['metadata', 'data', 'bookings'],
                                     properties: {
+                                        metadata: {
+                                            type: 'object',
+                                            required: ['page', 'limit', 'totalItems', 'totalPages'],
+                                            properties: {
+                                                page: { type: 'integer' },
+                                                limit: { type: 'integer', example: 10 },
+                                                totalItems: { type: 'integer' },
+                                                totalPages: { type: 'integer' },
+                                                ticketClass: { type: 'string' },
+                                                date: { type: 'string', format: 'date' }
+                                            }
+                                        },
+                                        data: {
+                                            type: 'array',
+                                            items: { $ref: '#/components/schemas/Booking' }
+                                        },
                                         bookings: {
                                             type: 'array',
                                             items: { $ref: '#/components/schemas/Booking' }

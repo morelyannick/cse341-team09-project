@@ -136,9 +136,26 @@ router.get('/api/trips/:id/schedules', (req, res, next) => {
  *   get:
  *     summary: List bookings available to the signed-in user
  *     description: Administrators receive all bookings; standard users receive their own bookings.
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: ticketClass
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: date
+ *         description: Booking creation date in UTC.
+ *         schema:
+ *           type: string
+ *           format: date
  *     responses:
  *       200:
- *         description: Bookings returned successfully.
+ *         description: Paginated bookings returned successfully.
  *       401:
  *         description: Authentication is required.
  *   post:

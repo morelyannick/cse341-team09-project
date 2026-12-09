@@ -2,6 +2,7 @@ import { getDb } from '../db/connect.js';
 import { generateBookingCode } from '../includes/helpers.js';
 import {
   createBooking as saveBooking,
+  countBookings,
   deleteBooking as removeBooking,
   getAllBookings as findAllBookings,
   getBookingById as findBookingById,
@@ -69,11 +70,62 @@ const isOwnedBy = (booking, user) => user.role === 'admin' || booking.passengers
 );
 
 export async function getAllBookings(req, res) {
-  const filter = req.user.role === 'admin'
-    ? {}
-    : { 'passengers.email': { $regex: `^${req.user.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } };
-  const bookings = await findAllBookings(filter);
-  return res.status(200).json({ bookings });
+  const pageParam = req.query.page ?? '1';
+  if (typeof pageParam !== 'string' || !/^[1-9]\d*$/.test(pageParam)
+    || !Number.isSafeInteger(Number(pageParam))) {
+    return res.status(400).json({ error: 'Page must be a positive integer.' });
+  }
+
+  const ticketClass = req.query.ticketClass ?? '';
+  if (typeof ticketClass !== 'string') {
+    return res.status(400).json({ error: 'Ticket class must be a string.' });
+  }
+
+  const date = req.query.date ?? '';
+  if (typeof date !== 'string') {
+    return res.status(400).json({ error: 'Date must be a YYYY-MM-DD string.' });
+  }
+  if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || Number.isNaN(Date.parse(`${date}T00:00:00.000Z`))
+    || new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date)) {
+    return res.status(400).json({ error: 'Date must be a valid YYYY-MM-DD date.' });
+  }
+
+  const page = Number(pageParam);
+  const limit = 10;
+  const filter = {};
+  if (req.user.role !== 'admin') {
+    filter['passengers.email'] = {
+      $regex: `^${req.user.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+      $options: 'i'
+    };
+  }
+  if (ticketClass) {
+    filter.ticketClass = ticketClass;
+  }
+  if (date) {
+    const start = new Date(`${date}T00:00:00.000Z`);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+    filter.createdAt = { $gte: start, $lt: end };
+  }
+
+  const [totalItems, bookings] = await Promise.all([
+    countBookings(filter),
+    findAllBookings(filter, { skip: (page - 1) * limit, limit })
+  ]);
+  return res.status(200).json({
+    metadata: {
+      page,
+      limit,
+      totalItems,
+      totalPages: Math.ceil(totalItems / limit),
+      ticketClass,
+      date
+    },
+    data: bookings,
+    bookings
+  });
 }
 
 export async function getBookingById(req, res) {
