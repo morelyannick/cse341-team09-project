@@ -40,9 +40,23 @@ const bookings = [
   }
 ];
 
+const validBookingInput = (overrides = {}) => ({
+  scheduleId: 1,
+  tripId: 'alpine-panorama',
+  ticketClass: 'premium',
+  selectedDay: 'monday',
+  passengers: [{ firstName: 'Alice', lastName: 'Tanaka', email: 'alice@example.com', phone: '111' }],
+  ...overrides
+});
+
 const getWithSession = (role, path) => request(app)
   .get(path)
   .set('Cookie', `kizuna_session=${sessionTokens[role]}`);
+
+const sendWithSession = (method, role, path, body) => request(app)
+  [method](path)
+  .set('Cookie', `kizuna_session=${sessionTokens[role]}`)
+  .send(body);
 
 beforeEach(async () => {
   const db = getDb();
@@ -119,6 +133,168 @@ describe('GET /api/bookings/:id', () => {
       ticketClass: 'premium',
       selectedDay: 'wednesday',
       passengers: [{ firstName: 'Bob', email: 'bob@example.com' }]
+    });
+  });
+
+  describe('POST /api/bookings', () => {
+    test('creates a valid booking and persists it in the database', async () => {
+      const response = await sendWithSession('post', 'alice', '/api/bookings', validBookingInput());
+
+      expect(response.status).toBe(201);
+      expect(response.body.booking).toMatchObject({
+        scheduleId: 1,
+        tripId: 'alpine-panorama',
+        ticketClass: 'premium',
+        selectedDay: 'monday',
+        passengers: [{ email: 'alice@example.com' }]
+      });
+
+      const savedBooking = await getDb().collection('bookings').findOne({ id: response.body.booking.id });
+      expect(savedBooking).toMatchObject({
+        scheduleId: 1,
+        tripId: 'alpine-panorama',
+        ticketClass: 'premium',
+        selectedDay: 'monday'
+      });
+      expect(savedBooking).not.toBeNull();
+    });
+
+    test('rejects invalid booking data without writing to the database', async () => {
+      const response = await sendWithSession('post', 'alice', '/api/bookings', validBookingInput({
+        scheduleId: 999
+      }));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBeDefined();
+      expect(await getDb().collection('bookings').countDocuments()).toBe(bookings.length);
+    });
+
+    test('rejects unauthenticated booking creation', async () => {
+      const response = await request(app).post('/api/bookings').send(validBookingInput());
+
+      expect(response.status).toBe(401);
+      expect(await getDb().collection('bookings').countDocuments()).toBe(bookings.length);
+    });
+  });
+
+  describe('PUT /api/bookings/:id', () => {
+    test('updates an owned booking and persists the changed fields', async () => {
+      const response = await sendWithSession(
+        'put',
+        'alice',
+        '/api/bookings/BOOK-ALICE-1',
+        validBookingInput({
+          scheduleId: 2,
+          ticketClass: 'standard',
+          selectedDay: 'saturday'
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.booking).toMatchObject({
+        id: 'BOOK-ALICE-1',
+        scheduleId: 2,
+        ticketClass: 'standard',
+        selectedDay: 'saturday'
+      });
+
+      const savedBooking = await getDb().collection('bookings').findOne({ id: 'BOOK-ALICE-1' });
+      expect(savedBooking).toMatchObject({
+        scheduleId: 2,
+        ticketClass: 'standard',
+        selectedDay: 'saturday'
+      });
+    });
+
+    test('forbids updating another user’s booking and leaves it unchanged', async () => {
+      const response = await sendWithSession(
+        'put',
+        'alice',
+        '/api/bookings/BOOK-BOB-1',
+        validBookingInput()
+      );
+
+      expect(response.status).toBe(403);
+      expect(await getDb().collection('bookings').findOne({ id: 'BOOK-BOB-1' })).toMatchObject({
+        scheduleId: 3,
+        ticketClass: 'premium',
+        passengers: [{ email: 'bob@example.com' }]
+      });
+    });
+
+    test('allows an administrator to update another user’s booking', async () => {
+      const response = await sendWithSession(
+        'put',
+        'admin',
+        '/api/bookings/BOOK-BOB-1',
+        validBookingInput({
+          scheduleId: 3,
+          tripId: 'coastal-breeze',
+          ticketClass: 'standard',
+          selectedDay: 'friday',
+          passengers: [{ firstName: 'Bob', lastName: 'Sato', email: 'bob@example.com', phone: '222' }]
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(await getDb().collection('bookings').findOne({ id: 'BOOK-BOB-1' })).toMatchObject({
+        ticketClass: 'standard',
+        selectedDay: 'friday'
+      });
+    });
+
+    test('rejects unauthenticated updates and reports missing bookings', async () => {
+      const unauthorized = await request(app)
+        .put('/api/bookings/BOOK-ALICE-1')
+        .send(validBookingInput());
+      const missing = await sendWithSession(
+        'put',
+        'alice',
+        '/api/bookings/BOOK-MISSING',
+        validBookingInput()
+      );
+
+      expect(unauthorized.status).toBe(401);
+      expect(missing.status).toBe(404);
+    });
+  });
+
+  describe('DELETE /api/bookings/:id', () => {
+    test('deletes an owned booking and verifies it no longer exists', async () => {
+      const response = await request(app)
+        .delete('/api/bookings/BOOK-ALICE-1')
+        .set('Cookie', `kizuna_session=${sessionTokens.alice}`);
+
+      expect(response.status).toBe(204);
+      expect(await getDb().collection('bookings').findOne({ id: 'BOOK-ALICE-1' })).toBeNull();
+    });
+
+    test('forbids deleting another user’s booking and keeps it in the database', async () => {
+      const response = await request(app)
+        .delete('/api/bookings/BOOK-BOB-1')
+        .set('Cookie', `kizuna_session=${sessionTokens.alice}`);
+
+      expect(response.status).toBe(403);
+      expect(await getDb().collection('bookings').findOne({ id: 'BOOK-BOB-1' })).not.toBeNull();
+    });
+
+    test('allows an administrator to delete another user’s booking', async () => {
+      const response = await request(app)
+        .delete('/api/bookings/BOOK-BOB-1')
+        .set('Cookie', `kizuna_session=${sessionTokens.admin}`);
+
+      expect(response.status).toBe(204);
+      expect(await getDb().collection('bookings').findOne({ id: 'BOOK-BOB-1' })).toBeNull();
+    });
+
+    test('rejects unauthenticated deletes and reports missing bookings', async () => {
+      const unauthorized = await request(app).delete('/api/bookings/BOOK-ALICE-1');
+      const missing = await request(app)
+        .delete('/api/bookings/BOOK-MISSING')
+        .set('Cookie', `kizuna_session=${sessionTokens.alice}`);
+
+      expect(unauthorized.status).toBe(401);
+      expect(missing.status).toBe(404);
     });
   });
 

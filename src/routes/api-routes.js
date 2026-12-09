@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getAllBookings, getBookingById } from '../controllers/bookings.js';
+import {
+  createBookingApi,
+  deleteBookingApi,
+  getAllBookings,
+  getBookingById,
+  updateBookingApi
+} from '../controllers/bookings.js';
 import { userBookingsApi } from '../controllers/dashboard.js';
 import { requireApiAuth, requireAuth } from '../includes/auth.js';
 import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
@@ -8,6 +14,41 @@ import { getAllTrains } from '../controllers/trains.js';
 import swaggerSpecs from '../swagger.js';
 
 const router = Router();
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     BookingInput:
+ *       type: object
+ *       required: [scheduleId, tripId, ticketClass, selectedDay, passengers]
+ *       properties:
+ *         scheduleId:
+ *           type: integer
+ *         tripId:
+ *           type: string
+ *         ticketClass:
+ *           type: string
+ *         selectedDay:
+ *           type: string
+ *         passengers:
+ *           type: array
+ *           minItems: 1
+ *           maxItems: 8
+ *           items:
+ *             type: object
+ *             required: [firstName, lastName, email, phone]
+ *             properties:
+ *               firstName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               phone:
+ *                 type: string
+ */
 
 /**
  * @openapi
@@ -100,9 +141,29 @@ router.get('/api/trips/:id/schedules', (req, res, next) => {
  *         description: Bookings returned successfully.
  *       401:
  *         description: Authentication is required.
+ *   post:
+ *     summary: Create a booking
+ *     security:
+ *       - sessionCookie: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/BookingInput'
+ *     responses:
+ *       201:
+ *         description: Booking created successfully.
+ *       400:
+ *         description: Booking data is invalid.
+ *       401:
+ *         description: Authentication is required.
+ *       403:
+ *         description: The booking does not include the signed-in user.
  */
 router.get('/api/bookings/me', requireAuth, userBookingsApi);
 router.get('/api/bookings', requireApiAuth, getAllBookings);
+router.post('/api/bookings', requireApiAuth, createBookingApi);
 
 /**
  * @openapi
@@ -125,8 +186,56 @@ router.get('/api/bookings', requireApiAuth, getAllBookings);
  *         description: The booking belongs to another user.
  *       404:
  *         description: Booking not found.
+ *   put:
+ *     summary: Update a booking
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/BookingInput'
+ *     responses:
+ *       200:
+ *         description: Booking updated successfully.
+ *       400:
+ *         description: Booking data is invalid.
+ *       401:
+ *         description: Authentication is required.
+ *       403:
+ *         description: The booking belongs to another user.
+ *       404:
+ *         description: Booking not found.
+ *   delete:
+ *     summary: Delete a booking
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       204:
+ *         description: Booking deleted successfully.
+ *       401:
+ *         description: Authentication is required.
+ *       403:
+ *         description: The booking belongs to another user.
+ *       404:
+ *         description: Booking not found.
  */
 router.get('/api/bookings/:id', requireApiAuth, getBookingById);
+router.put('/api/bookings/:id', requireApiAuth, updateBookingApi);
+router.delete('/api/bookings/:id', requireApiAuth, deleteBookingApi);
 
 /**
  * @openapi

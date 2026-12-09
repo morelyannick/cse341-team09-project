@@ -12,6 +12,9 @@ describe('Swagger API documentation', () => {
     expect(response.body.paths).toHaveProperty('/api/bookings/me');
     expect(response.body.paths).toHaveProperty('/api/bookings');
     expect(response.body.paths).toHaveProperty('/api/bookings/{id}');
+    expect(response.body.paths['/api/bookings'].post.responses).toHaveProperty('201');
+    expect(response.body.paths['/api/bookings/{id}']).toHaveProperty('put');
+    expect(response.body.paths['/api/bookings/{id}']).toHaveProperty('delete');
     expect(response.body.paths).toHaveProperty('/api/users');
     expect(response.body.paths['/api/users'].get.parameters.map((parameter) => parameter.name))
       .toEqual(['page', 'role', 'search']);

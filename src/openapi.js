@@ -95,6 +95,27 @@ const openApiDocument = {
                     },
                     401: { description: 'Authentication is required.' }
                 }
+            },
+            post: {
+                tags: ['Bookings'],
+                summary: 'Create a booking',
+                description: 'A standard user must include a passenger with their account email. Schedule, trip, operating day, and ticket class must exist.',
+                operationId: 'createBooking',
+                security: [{ sessionCookie: [] }],
+                requestBody: {
+                    required: true,
+                    content: {
+                        'application/json': {
+                            schema: { $ref: '#/components/schemas/BookingInput' }
+                        }
+                    }
+                },
+                responses: {
+                    201: { description: 'Booking created successfully.' },
+                    400: { description: 'Booking data is invalid.' },
+                    401: { description: 'Authentication is required.' },
+                    403: { description: 'The booking does not include the signed-in user.' }
+                }
             }
         },
         '/api/bookings/{id}': {
@@ -125,6 +146,53 @@ const openApiDocument = {
                             }
                         }
                     },
+                    401: { description: 'Authentication is required.' },
+                    403: { description: 'The booking belongs to another user.' },
+                    404: { description: 'Booking not found.' }
+                }
+            },
+            put: {
+                tags: ['Bookings'],
+                summary: 'Update a booking',
+                description: 'Replaces the booking details. Standard users may update only their own bookings.',
+                operationId: 'updateBooking',
+                security: [{ sessionCookie: [] }],
+                parameters: [{
+                    name: 'id',
+                    in: 'path',
+                    required: true,
+                    schema: { type: 'string' }
+                }],
+                requestBody: {
+                    required: true,
+                    content: {
+                        'application/json': {
+                            schema: { $ref: '#/components/schemas/BookingInput' }
+                        }
+                    }
+                },
+                responses: {
+                    200: { description: 'Booking updated successfully.' },
+                    400: { description: 'Booking data is invalid.' },
+                    401: { description: 'Authentication is required.' },
+                    403: { description: 'The booking belongs to another user.' },
+                    404: { description: 'Booking not found.' }
+                }
+            },
+            delete: {
+                tags: ['Bookings'],
+                summary: 'Delete a booking',
+                description: 'Standard users may delete only their own bookings; administrators may delete any booking.',
+                operationId: 'deleteBooking',
+                security: [{ sessionCookie: [] }],
+                parameters: [{
+                    name: 'id',
+                    in: 'path',
+                    required: true,
+                    schema: { type: 'string' }
+                }],
+                responses: {
+                    204: { description: 'Booking deleted successfully.' },
                     401: { description: 'Authentication is required.' },
                     403: { description: 'The booking belongs to another user.' },
                     404: { description: 'Booking not found.' }
@@ -254,6 +322,31 @@ const openApiDocument = {
                             properties: {
                                 firstName: { type: 'string' },
                                 email: { type: 'string', format: 'email' }
+                            }
+                        }
+                    }
+                }
+            },
+            BookingInput: {
+                type: 'object',
+                required: ['scheduleId', 'tripId', 'ticketClass', 'selectedDay', 'passengers'],
+                properties: {
+                    scheduleId: { type: 'integer', example: 1 },
+                    tripId: { type: 'string', example: 'alpine-panorama' },
+                    ticketClass: { type: 'string', example: 'premium' },
+                    selectedDay: { type: 'string', example: 'monday' },
+                    passengers: {
+                        type: 'array',
+                        minItems: 1,
+                        maxItems: 8,
+                        items: {
+                            type: 'object',
+                            required: ['firstName', 'lastName', 'email', 'phone'],
+                            properties: {
+                                firstName: { type: 'string' },
+                                lastName: { type: 'string' },
+                                email: { type: 'string', format: 'email' },
+                                phone: { type: 'string' }
                             }
                         }
                     }
