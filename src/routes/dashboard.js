@@ -3,6 +3,7 @@ import {
     adminDashboard,
     bookingAdminPage,
     userAdminApi,
+    userAdminApiById,
     userAdminPage,
     userBookingsApi,
     userDashboard
@@ -16,6 +17,7 @@ router.get('/admin/dashboard', requireAdmin, adminDashboard);
 router.get('/admin/bookings', requireAdmin, bookingAdminPage);
 router.get('/admin/users', requireAdmin, userAdminPage);
 router.get('/api/users', requireAdmin, userAdminApi);
+router.get('/api/users/:id', requireAdmin, userAdminApiById);
 router.get('/api/bookings/me', requireAuth, userBookingsApi);
 
 export default router;
